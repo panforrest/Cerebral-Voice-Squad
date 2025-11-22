@@ -1,0 +1,104 @@
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Play, Pause, Check, Loader2, LucideIcon } from "lucide-react";
+import { useState } from "react";
+
+export type AgentStatus = 'idle' | 'thinking' | 'speaking' | 'complete';
+export type AgentType = 'architect' | 'backend' | 'frontend' | 'qa';
+
+interface AgentCardProps {
+  agentType: AgentType;
+  name: string;
+  role: string;
+  icon: LucideIcon;
+  message?: string;
+  status: AgentStatus;
+  audioUrl?: string;
+  onPlayAudio?: () => void;
+}
+
+export default function AgentCard({ 
+  agentType, 
+  name, 
+  role, 
+  icon: Icon, 
+  message, 
+  status,
+  audioUrl,
+  onPlayAudio 
+}: AgentCardProps) {
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const handlePlayPause = () => {
+    setIsPlaying(!isPlaying);
+    onPlayAudio?.();
+    console.log(`${isPlaying ? 'Pausing' : 'Playing'} audio for ${name}`);
+  };
+
+  const getStatusBadge = () => {
+    switch (status) {
+      case 'thinking':
+        return <Badge variant="secondary" className="gap-1"><Loader2 className="w-3 h-3 animate-spin" />Thinking</Badge>;
+      case 'speaking':
+        return <Badge variant="default" className="gap-1">Speaking</Badge>;
+      case 'complete':
+        return <Badge variant="outline" className="gap-1"><Check className="w-3 h-3" />Complete</Badge>;
+      default:
+        return null;
+    }
+  };
+
+  const agentColors = {
+    architect: 'text-blue-600 dark:text-blue-400',
+    backend: 'text-purple-600 dark:text-purple-400',
+    frontend: 'text-pink-600 dark:text-pink-400',
+    qa: 'text-green-600 dark:text-green-400',
+  };
+
+  return (
+    <Card 
+      className={`transition-all duration-300 ${status === 'speaking' ? 'ring-2 ring-primary' : ''}`}
+      data-testid={`card-agent-${agentType}`}
+    >
+      <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-3">
+        <div className="flex items-center gap-3">
+          <div className={`w-12 h-12 rounded-lg bg-muted flex items-center justify-center ${agentColors[agentType]}`}>
+            <Icon className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold" data-testid={`text-agent-name-${agentType}`}>{name}</h3>
+            <p className="text-xs text-muted-foreground">{role}</p>
+          </div>
+        </div>
+        {getStatusBadge()}
+      </CardHeader>
+      
+      {message && (
+        <CardContent className="space-y-3">
+          <div className="rounded-lg bg-muted p-4">
+            <p className="text-sm leading-relaxed" data-testid={`text-agent-message-${agentType}`}>
+              {message}
+            </p>
+          </div>
+          
+          {audioUrl && (
+            <div className="flex items-center gap-2">
+              <Button 
+                size="icon" 
+                variant="ghost"
+                onClick={handlePlayPause}
+                data-testid={`button-audio-${agentType}`}
+              >
+                {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+              </Button>
+              <div className="flex-1 h-1 bg-muted rounded-full overflow-hidden">
+                <div className={`h-full bg-primary transition-all duration-300 ${isPlaying ? 'w-1/2' : 'w-0'}`} />
+              </div>
+            </div>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  );
+}

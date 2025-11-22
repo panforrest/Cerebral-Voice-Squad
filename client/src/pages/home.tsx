@@ -1,0 +1,342 @@
+import { useState } from "react";
+import Header from "@/components/Header";
+import VoiceInput from "@/components/VoiceInput";
+import AgentCard, { type AgentStatus } from "@/components/AgentCard";
+import CodeDisplay from "@/components/CodeDisplay";
+import ConversationHistory from "@/components/ConversationHistory";
+import { Compass, Database, Palette, Shield, ChevronLeft, ChevronRight, Code2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+//todo: remove mock functionality
+const mockConversations = [
+  {
+    id: '1',
+    timestamp: new Date(Date.now() - 3600000),
+    command: 'Build a user dashboard with authentication',
+    status: 'completed' as const,
+  },
+  {
+    id: '2',
+    timestamp: new Date(Date.now() - 7200000),
+    command: 'Create a REST API for blog posts',
+    status: 'completed' as const,
+  },
+];
+
+const mockCode = `import { useState } from 'react';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+
+export default function Dashboard() {
+  const [user, setUser] = useState(null);
+
+  return (
+    <div className="p-6">
+      <Card className="p-6">
+        <h1>Welcome to Dashboard</h1>
+        <Button>Get Started</Button>
+      </Card>
+    </div>
+  );
+}`;
+
+interface AgentState {
+  status: AgentStatus;
+  message: string;
+}
+
+export default function Home() {
+  const [transcript, setTranscript] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [showHistory, setShowHistory] = useState(true);
+  const [showCode, setShowCode] = useState(true);
+  const [activeConversation, setActiveConversation] = useState("1");
+
+  // Agent states
+  const [agentStates, setAgentStates] = useState<Record<string, AgentState>>({
+    architect: { status: 'idle', message: '' },
+    backend: { status: 'idle', message: '' },
+    frontend: { status: 'idle', message: '' },
+    qa: { status: 'idle', message: '' },
+  });
+
+  const handleTranscript = (text: string) => {
+    setTranscript(text);
+    setIsProcessing(true);
+    
+    // Simulate agent discussion
+    setTimeout(() => {
+      setAgentStates(prev => ({
+        ...prev,
+        architect: { status: 'thinking', message: '' }
+      }));
+    }, 500);
+
+    setTimeout(() => {
+      setAgentStates(prev => ({
+        ...prev,
+        architect: { 
+          status: 'speaking', 
+          message: "I'll use a sidebar layout with protected routes and implement a clean component hierarchy for the dashboard."
+        }
+      }));
+    }, 1500);
+
+    setTimeout(() => {
+      setAgentStates(prev => ({
+        ...prev,
+        architect: { ...prev.architect, status: 'complete' },
+        backend: { status: 'thinking', message: '' }
+      }));
+    }, 3000);
+
+    setTimeout(() => {
+      setAgentStates(prev => ({
+        ...prev,
+        backend: { 
+          status: 'speaking', 
+          message: "I'll create JWT auth endpoints and a users table with session management using Express and PostgreSQL."
+        }
+      }));
+    }, 4000);
+
+    setTimeout(() => {
+      setAgentStates(prev => ({
+        ...prev,
+        backend: { ...prev.backend, status: 'complete' },
+        frontend: { status: 'thinking', message: '' }
+      }));
+    }, 5500);
+
+    setTimeout(() => {
+      setAgentStates(prev => ({
+        ...prev,
+        frontend: { 
+          status: 'speaking', 
+          message: "I'll build a login form with shadcn components and integrate it with the authentication system."
+        }
+      }));
+    }, 6500);
+
+    setTimeout(() => {
+      setAgentStates(prev => ({
+        ...prev,
+        frontend: { ...prev.frontend, status: 'complete' },
+        qa: { status: 'thinking', message: '' }
+      }));
+    }, 8000);
+
+    setTimeout(() => {
+      setAgentStates(prev => ({
+        ...prev,
+        qa: { 
+          status: 'speaking', 
+          message: "I'll test invalid credentials, session expiration, and ensure proper error handling for edge cases."
+        }
+      }));
+    }, 9000);
+
+    setTimeout(() => {
+      setAgentStates(prev => ({
+        ...prev,
+        qa: { ...prev.qa, status: 'complete' }
+      }));
+      setIsProcessing(false);
+    }, 10500);
+  };
+
+  return (
+    <div className="flex flex-col h-screen">
+      <Header 
+        onNewConversation={() => {
+          console.log('New conversation');
+          setTranscript("");
+          setAgentStates({
+            architect: { status: 'idle', message: '' },
+            backend: { status: 'idle', message: '' },
+            frontend: { status: 'idle', message: '' },
+            qa: { status: 'idle', message: '' },
+          });
+        }}
+        onSettings={() => console.log('Settings')}
+      />
+      
+      <div className="flex flex-1 overflow-hidden">
+        {/* History Sidebar */}
+        <div className={`border-r transition-all duration-300 ${showHistory ? 'w-64' : 'w-0'} overflow-hidden`}>
+          <div className="h-full flex flex-col">
+            <div className="p-4 border-b">
+              <h2 className="font-semibold">History</h2>
+            </div>
+            <ScrollArea className="flex-1 p-4">
+              <ConversationHistory 
+                conversations={mockConversations}
+                activeId={activeConversation}
+                onSelectConversation={setActiveConversation}
+              />
+            </ScrollArea>
+          </div>
+        </div>
+
+        {/* Toggle History Button */}
+        {!showHistory && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute left-0 top-20 z-10"
+            onClick={() => setShowHistory(true)}
+            data-testid="button-show-history"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        )}
+
+        {showHistory && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute left-64 top-20 z-10 -ml-10"
+            onClick={() => setShowHistory(false)}
+            data-testid="button-hide-history"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+        )}
+
+        {/* Main Content */}
+        <div className="flex-1 overflow-hidden">
+          <ScrollArea className="h-full">
+            <div className="max-w-4xl mx-auto p-6 space-y-8">
+              {/* Voice Input */}
+              {!transcript && (
+                <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-6">
+                  <div className="text-center space-y-2">
+                    <h2 className="text-4xl font-bold">Start with Your Voice</h2>
+                    <p className="text-muted-foreground">Speak your coding request and let our AI agents collaborate</p>
+                  </div>
+                  <VoiceInput 
+                    onTranscript={handleTranscript}
+                    isProcessing={isProcessing}
+                  />
+                </div>
+              )}
+
+              {/* User Transcript */}
+              {transcript && (
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">Your Request:</p>
+                  <div className="rounded-lg bg-muted p-4">
+                    <p className="text-lg" data-testid="text-user-transcript">{transcript}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Agent Cards */}
+              {transcript && (
+                <div className="space-y-4">
+                  <h3 className="text-2xl font-semibold">Agent Discussion</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <AgentCard
+                      agentType="architect"
+                      name="Architect Agent"
+                      role="System Design & Architecture"
+                      icon={Compass}
+                      message={agentStates.architect.message}
+                      status={agentStates.architect.status}
+                      audioUrl={agentStates.architect.message ? "https://example.com/audio" : undefined}
+                    />
+                    
+                    <AgentCard
+                      agentType="backend"
+                      name="Backend Agent"
+                      role="API & Database Design"
+                      icon={Database}
+                      message={agentStates.backend.message}
+                      status={agentStates.backend.status}
+                      audioUrl={agentStates.backend.message ? "https://example.com/audio" : undefined}
+                    />
+                    
+                    <AgentCard
+                      agentType="frontend"
+                      name="Frontend Agent"
+                      role="UI/UX Implementation"
+                      icon={Palette}
+                      message={agentStates.frontend.message}
+                      status={agentStates.frontend.status}
+                      audioUrl={agentStates.frontend.message ? "https://example.com/audio" : undefined}
+                    />
+                    
+                    <AgentCard
+                      agentType="qa"
+                      name="QA Agent"
+                      role="Testing & Quality Assurance"
+                      icon={Shield}
+                      message={agentStates.qa.message}
+                      status={agentStates.qa.status}
+                      audioUrl={agentStates.qa.message ? "https://example.com/audio" : undefined}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Generated Code */}
+              {transcript && agentStates.qa.status === 'complete' && (
+                <div className="space-y-4">
+                  <h3 className="text-2xl font-semibold flex items-center gap-2">
+                    <Code2 className="w-6 h-6" />
+                    Generated Code
+                  </h3>
+                  <CodeDisplay 
+                    code={mockCode}
+                    language="tsx"
+                    filename="Dashboard.tsx"
+                  />
+                </div>
+              )}
+            </div>
+          </ScrollArea>
+        </div>
+
+        {/* Code Preview Sidebar */}
+        <div className={`border-l transition-all duration-300 ${showCode && transcript ? 'w-96' : 'w-0'} overflow-hidden`}>
+          <div className="h-full flex flex-col">
+            <div className="p-4 border-b flex items-center justify-between">
+              <h2 className="font-semibold">Code Preview</h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowCode(false)}
+                data-testid="button-hide-code"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+            <ScrollArea className="flex-1 p-4">
+              {agentStates.qa.status === 'complete' && (
+                <CodeDisplay 
+                  code={mockCode}
+                  language="tsx"
+                  filename="Dashboard.tsx"
+                />
+              )}
+            </ScrollArea>
+          </div>
+        </div>
+
+        {/* Toggle Code Button */}
+        {!showCode && transcript && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute right-0 top-20 z-10"
+            onClick={() => setShowCode(true)}
+            data-testid="button-show-code"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
