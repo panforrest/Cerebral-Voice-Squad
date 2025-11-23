@@ -309,15 +309,15 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       console.log("Starting recognition...");
       recognitionRef.current?.start();
       
-      // Auto-stop after 30 seconds max
+      // Auto-stop after 60 seconds max (increased to allow longer complex requests)
       timeoutRef.current = setTimeout(() => {
-        console.log("30 second timeout - stopping");
+        console.log("60 second timeout - stopping");
         isStoppedByUserRef.current = true;
         if (recognitionRef.current) {
           recognitionRef.current.stop();
         }
         stopAudioLevelMonitoring();
-      }, 30000);
+      }, 60000);
     } catch (error: any) {
       console.error('Error accessing microphone:', error);
       

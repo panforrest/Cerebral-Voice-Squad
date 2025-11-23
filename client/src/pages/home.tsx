@@ -149,12 +149,13 @@ export default function Home() {
       
       const architectData = await architectResponse.json();
       
-      // Show warning if prompt was too large
+      // Show warning if prompt was too large or truncated
       if (architectData.warning) {
         toast({
-          title: "Complex Request Detected",
+          title: architectData.truncated ? "⚠️ Response Truncated" : "⚠️ Complex Request",
           description: architectData.warning,
-          variant: "default",
+          variant: "destructive",
+          duration: 8000,
         });
       }
       
@@ -193,12 +194,13 @@ export default function Home() {
       
       const backendData = await backendResponse.json();
       
-      // Show warning if prompt was too large
+      // Show warning if prompt was too large or truncated
       if (backendData.warning) {
         toast({
-          title: "Complex Request Detected",
+          title: backendData.truncated ? "⚠️ Response Truncated" : "⚠️ Complex Request",
           description: backendData.warning,
-          variant: "default",
+          variant: "destructive",
+          duration: 8000,
         });
       }
       
@@ -237,12 +239,13 @@ export default function Home() {
       
       const frontendData = await frontendResponse.json();
       
-      // Show warning if prompt was too large
+      // Show warning if prompt was too large or truncated
       if (frontendData.warning) {
         toast({
-          title: "Complex Request Detected",
+          title: frontendData.truncated ? "⚠️ Response Truncated" : "⚠️ Complex Request",
           description: frontendData.warning,
-          variant: "default",
+          variant: "destructive",
+          duration: 8000,
         });
       }
       
@@ -281,12 +284,13 @@ export default function Home() {
       
       const qaData = await qaResponse.json();
       
-      // Show warning if prompt was too large
+      // Show warning if prompt was too large or truncated
       if (qaData.warning) {
         toast({
-          title: "Complex Request Detected",
+          title: qaData.truncated ? "⚠️ Response Truncated" : "⚠️ Complex Request",
           description: qaData.warning,
-          variant: "default",
+          variant: "destructive",
+          duration: 8000,
         });
       }
       
