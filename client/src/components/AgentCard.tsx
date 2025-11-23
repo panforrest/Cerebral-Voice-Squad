@@ -20,7 +20,9 @@ interface AgentCardProps {
   message?: string;
   status: AgentStatus;
   audioUrl?: string;
+  isPlaying?: boolean;
   onPlayAudio?: () => void;
+  onStopAudio?: () => void;
 }
 
 export default function AgentCard({ 
@@ -31,14 +33,18 @@ export default function AgentCard({
   message, 
   status,
   audioUrl,
-  onPlayAudio 
+  isPlaying = false,
+  onPlayAudio,
+  onStopAudio
 }: AgentCardProps) {
-  const [isPlaying, setIsPlaying] = useState(false);
-
   const handlePlayPause = () => {
-    setIsPlaying(!isPlaying);
-    onPlayAudio?.();
-    console.log(`${isPlaying ? 'Pausing' : 'Playing'} audio for ${name}`);
+    if (isPlaying) {
+      onStopAudio?.();
+      console.log(`Stopping audio for ${name}`);
+    } else {
+      onPlayAudio?.();
+      console.log(`Playing audio for ${name}`);
+    }
   };
 
   const getStatusBadge = () => {

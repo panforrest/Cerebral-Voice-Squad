@@ -158,6 +158,7 @@ export default function Home() {
   const [demoMode, setDemoMode] = useState(false);
   const [researchData, setResearchData] = useState<ResearchData | null>(null);
   const [applyResearchToNext, setApplyResearchToNext] = useState(false);
+  const [playingAgent, setPlayingAgent] = useState<'architect' | 'backend' | 'frontend' | 'qa' | null>(null);
   
   // Reset toggle when research is cleared (ensures fresh state)
   const handleToggleChange = (enabled: boolean) => {
@@ -174,6 +175,28 @@ export default function Home() {
     frontend: { status: 'idle', message: '' },
     qa: { status: 'idle', message: '' },
   });
+
+  // Individual agent audio handlers
+  const handlePlayAgent = (agentType: 'architect' | 'backend' | 'frontend' | 'qa') => {
+    const audioData = agentStates[agentType].audioData;
+    if (!audioData) return;
+    
+    setPlayingAgent(agentType);
+    playAudio(
+      audioData,
+      () => setIsAudioPlaying(true),
+      () => {
+        setIsAudioPlaying(false);
+        setPlayingAgent(null);
+      }
+    );
+  };
+
+  const handleStopAgent = () => {
+    stopCurrentAudio();
+    setIsAudioPlaying(false);
+    setPlayingAgent(null);
+  };
 
   const handleSelectConversation = (conversationId: string) => {
     const conversation = conversations.find(c => c.id === conversationId);
@@ -383,46 +406,20 @@ export default function Home() {
         });
       }
       
-      // Update backend/frontend UI (non-blocking) and START QA immediately
+      // Mark backend/frontend as complete (user can manually play audio)
       setAgentStates(prev => ({
         ...prev,
         backend: { 
-          status: 'speaking', 
+          status: 'complete', 
           message: backendData.message || "Error generating response",
           audioData: backendData.audioData
         },
         frontend: { 
-          status: 'speaking', 
+          status: 'complete', 
           message: frontendData.message || "Error generating response",
           audioData: frontendData.audioData
         },
         qa: { status: 'thinking', message: '' }
-      }));
-
-      // Play backend audio and mark complete
-      if (backendData.audioData) {
-        await playAudio(
-          backendData.audioData,
-          () => setIsAudioPlaying(true),
-          () => setIsAudioPlaying(false)
-        );
-      }
-      setAgentStates(prev => ({
-        ...prev,
-        backend: { ...prev.backend, status: 'complete' }
-      }));
-
-      // Play frontend audio and mark complete
-      if (frontendData.audioData) {
-        await playAudio(
-          frontendData.audioData,
-          () => setIsAudioPlaying(true),
-          () => setIsAudioPlaying(false)
-        );
-      }
-      setAgentStates(prev => ({
-        ...prev,
-        frontend: { ...prev.frontend, status: 'complete' }
       }));
 
       // QA Agent
@@ -454,26 +451,14 @@ export default function Home() {
         });
       }
       
+      // Mark QA as complete (user can manually play audio)
       setAgentStates(prev => ({
         ...prev,
         qa: { 
-          status: 'speaking', 
+          status: 'complete', 
           message: qaData.message || "Error generating response",
           audioData: qaData.audioData
         }
-      }));
-
-      // Play QA audio if available and mark complete
-      if (qaData.audioData) {
-        await playAudio(
-          qaData.audioData,
-          () => setIsAudioPlaying(true),
-          () => setIsAudioPlaying(false)
-        );
-      }
-      setAgentStates(prev => ({
-        ...prev,
-        qa: { ...prev.qa, status: 'complete' }
       }));
 
       // Save conversation to history with agent states (use actual response data, not React state)
@@ -696,7 +681,10 @@ export default function Home() {
                       icon={Compass}
                       message={agentStates.architect.message}
                       status={agentStates.architect.status}
-                      audioUrl={agentStates.architect.message ? "https://example.com/audio" : undefined}
+                      audioUrl={agentStates.architect.audioData ? "available" : undefined}
+                      isPlaying={playingAgent === 'architect'}
+                      onPlayAudio={() => handlePlayAgent('architect')}
+                      onStopAudio={handleStopAgent}
                     />
                     
                     <AgentCard
@@ -706,7 +694,10 @@ export default function Home() {
                       icon={Database}
                       message={agentStates.backend.message}
                       status={agentStates.backend.status}
-                      audioUrl={agentStates.backend.message ? "https://example.com/audio" : undefined}
+                      audioUrl={agentStates.backend.audioData ? "available" : undefined}
+                      isPlaying={playingAgent === 'backend'}
+                      onPlayAudio={() => handlePlayAgent('backend')}
+                      onStopAudio={handleStopAgent}
                     />
                     
                     <AgentCard
@@ -716,7 +707,10 @@ export default function Home() {
                       icon={Palette}
                       message={agentStates.frontend.message}
                       status={agentStates.frontend.status}
-                      audioUrl={agentStates.frontend.message ? "https://example.com/audio" : undefined}
+                      audioUrl={agentStates.frontend.audioData ? "available" : undefined}
+                      isPlaying={playingAgent === 'frontend'}
+                      onPlayAudio={() => handlePlayAgent('frontend')}
+                      onStopAudio={handleStopAgent}
                     />
                     
                     <AgentCard
@@ -726,7 +720,10 @@ export default function Home() {
                       icon={Shield}
                       message={agentStates.qa.message}
                       status={agentStates.qa.status}
-                      audioUrl={agentStates.qa.message ? "https://example.com/audio" : undefined}
+                      audioUrl={agentStates.qa.audioData ? "available" : undefined}
+                      isPlaying={playingAgent === 'qa'}
+                      onPlayAudio={() => handlePlayAgent('qa')}
+                      onStopAudio={handleStopAgent}
                     />
                   </div>
                 </div>
@@ -843,24 +840,6 @@ export default function Home() {
           </Button>
         )}
       </div>
-
-      {/* Floating Stop Speaking Button */}
-      {isAudioPlaying && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50">
-          <Button
-            variant="destructive"
-            size="lg"
-            onClick={() => {
-              stopCurrentAudio();
-              setIsAudioPlaying(false);
-            }}
-            data-testid="button-stop-audio"
-            className="animate-pulse shadow-2xl"
-          >
-            🔇 Stop Speaking
-          </Button>
-        </div>
-      )}
     </div>
   );
 }
