@@ -452,9 +452,9 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
                 style={{ width: `${audioLevel}%` }}
               />
             </div>
-            {audioLevel < 5 && (isListening || showMicTest) && (
-              <p className="text-xs text-destructive">
-                ⚠️ No audio detected! Check your microphone settings.
+            {audioLevel < 2 && (isListening || showMicTest) && (
+              <p className="text-xs text-muted-foreground">
+                Waiting for speech...
               </p>
             )}
           </div>
