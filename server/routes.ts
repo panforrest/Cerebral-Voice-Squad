@@ -85,7 +85,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         model: "gemini-2.5-flash",
         contents: fullPrompt,
         config: {
-          maxOutputTokens: 500, // Increased significantly
+          maxOutputTokens: 8192, // Blueprint recommended default
           temperature: 0.7,
         }
       });
