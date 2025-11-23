@@ -29,6 +29,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
   const fullTranscriptRef = useRef<string>("");
   const isStoppedByUserRef = useRef<boolean>(false);
   const restartCountRef = useRef<number>(0);
+  const resultIndexRef = useRef<number>(0);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
@@ -64,9 +65,11 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     recognition.onstart = () => {
       console.log("Recognition started");
       setIsListening(true);
-      if (restartCountRef.current === 0) {
+      // Only reset on fresh start (not auto-restart)
+      if (restartCountRef.current === 0 && !fullTranscriptRef.current) {
         setInterimTranscript("");
         fullTranscriptRef.current = "";
+        resultIndexRef.current = 0;
       }
     };
 
@@ -76,33 +79,35 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       // Reset restart counter - we got speech!
       restartCountRef.current = 0;
       
-      let finalTranscript = '';
+      let newFinalTranscript = '';
       let interimTranscript = '';
       
-      // Process all results - separate final from interim
-      for (let i = 0; i < event.results.length; i++) {
+      // Only process NEW results (skip already processed ones)
+      // This prevents duplicates when Chrome auto-restarts
+      for (let i = resultIndexRef.current; i < event.results.length; i++) {
         const result = event.results[i];
         const transcript = result[0].transcript;
         
         if (result.isFinal) {
           console.log("Final result:", transcript);
-          finalTranscript += transcript + ' ';
+          newFinalTranscript += transcript + ' ';
+          resultIndexRef.current = i + 1; // Track that we processed this result
         } else {
           console.log("Interim result:", transcript);
           interimTranscript += transcript + ' ';
         }
       }
 
-      // Combine final + interim for display
-      const displayText = (finalTranscript + interimTranscript).trim();
+      // Combine accumulated final + new interim for display
+      const displayText = (fullTranscriptRef.current + ' ' + newFinalTranscript + ' ' + interimTranscript).trim();
       console.log("Display transcript:", displayText);
       
       // Update display with combined text
       setInterimTranscript(displayText);
       
       // Store accumulated final text in ref (this is what gets sent)
-      if (finalTranscript) {
-        fullTranscriptRef.current = (fullTranscriptRef.current + ' ' + finalTranscript).trim();
+      if (newFinalTranscript) {
+        fullTranscriptRef.current = (fullTranscriptRef.current + ' ' + newFinalTranscript).trim();
         console.log("Accumulated final transcript:", fullTranscriptRef.current);
       }
     };
@@ -229,6 +234,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         console.log("Sending transcript to parent:", finalTranscript);
         setInterimTranscript("");
         fullTranscriptRef.current = "";
+        resultIndexRef.current = 0; // Reset result index for next session
         
         // Cleanup media stream
         if (mediaStreamRef.current) {
@@ -241,6 +247,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         console.log("No transcript to send");
         setInterimTranscript("");
         fullTranscriptRef.current = "";
+        resultIndexRef.current = 0; // Reset result index
         
         // Cleanup media stream
         if (mediaStreamRef.current) {
