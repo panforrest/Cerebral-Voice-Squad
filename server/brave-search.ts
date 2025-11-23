@@ -34,7 +34,7 @@ export async function performResearch(query: string): Promise<ResearchData | nul
     
     const searchResults = await client.webSearch(query, {
       count: 5,
-      safesearch: 'moderate',
+      safesearch: 'moderate' as any,
       search_lang: 'en',
       country: 'US'
     });
