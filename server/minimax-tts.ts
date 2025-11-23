@@ -105,11 +105,41 @@ export async function generateSpeech(options: MinimaxTTSOptions): Promise<Buffer
   }
 }
 
+// Truncate text to prevent excessively long audio generation
+function truncateTextForTTS(text: string, maxChars: number = 1000): string {
+  if (text.length <= maxChars) {
+    return text;
+  }
+  
+  // Truncate at sentence boundary if possible
+  const truncated = text.substring(0, maxChars);
+  const lastPeriod = truncated.lastIndexOf('.');
+  const lastExclamation = truncated.lastIndexOf('!');
+  const lastQuestion = truncated.lastIndexOf('?');
+  
+  const lastSentenceEnd = Math.max(lastPeriod, lastExclamation, lastQuestion);
+  
+  if (lastSentenceEnd > maxChars * 0.7) {
+    // Found a sentence boundary in reasonable range
+    return text.substring(0, lastSentenceEnd + 1);
+  }
+  
+  // No good sentence boundary, just truncate
+  return truncated + '...';
+}
+
 export async function generateAgentSpeech(agentRole: string, text: string): Promise<Buffer | null> {
   const voiceConfig = AGENT_VOICES[agentRole] || AGENT_VOICES.architect;
   
+  // Safeguard: Truncate extremely long text to prevent slow generation
+  const truncatedText = truncateTextForTTS(text, 1000);
+  
+  if (truncatedText.length < text.length) {
+    console.warn(`[Minimax TTS] Truncated text from ${text.length} to ${truncatedText.length} chars for TTS generation`);
+  }
+  
   return generateSpeech({
-    text,
+    text: truncatedText,
     model: 'speech-02-turbo', // Fast model for real-time demo
     voiceConfig,
   });

@@ -42,9 +42,11 @@ interface Conversation {
   researchData?: ResearchData | null;
 }
 
-// Play audio from base64 data
+// Play audio from base64 data with robust error handling
 function playAudio(base64Audio: string): Promise<void> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
+    let url: string | null = null;
+    
     try {
       // Convert base64 to blob
       const binaryString = atob(base64Audio);
@@ -53,30 +55,41 @@ function playAudio(base64Audio: string): Promise<void> {
         bytes[i] = binaryString.charCodeAt(i);
       }
       const blob = new Blob([bytes], { type: 'audio/mp3' });
-      const url = URL.createObjectURL(blob);
+      url = URL.createObjectURL(blob);
       
       // Create and play audio element
       const audio = new Audio(url);
       
+      const cleanup = () => {
+        if (url) {
+          URL.revokeObjectURL(url);
+          url = null;
+        }
+      };
+      
       audio.onended = () => {
-        URL.revokeObjectURL(url);
+        cleanup();
         resolve();
       };
       
-      audio.onerror = (error) => {
-        console.error('Audio playback error:', error);
-        URL.revokeObjectURL(url);
-        reject(error);
+      audio.onerror = () => {
+        console.warn('Audio playback error - continuing without audio');
+        cleanup();
+        resolve(); // Don't reject - allow flow to continue
       };
       
+      // Handle autoplay denials gracefully
       audio.play().catch((error) => {
-        console.error('Audio play failed:', error);
-        URL.revokeObjectURL(url);
-        reject(error);
+        console.warn('Audio autoplay denied or failed - continuing without audio:', error.message);
+        cleanup();
+        resolve(); // Don't reject - allow flow to continue
       });
     } catch (error) {
-      console.error('Audio processing error:', error);
-      reject(error);
+      console.warn('Audio processing error - continuing without audio:', error);
+      if (url) {
+        URL.revokeObjectURL(url);
+      }
+      resolve(); // Don't reject - allow flow to continue
     }
   });
 }
@@ -267,18 +280,16 @@ export default function Home() {
         frontend: { status: 'thinking', message: '' }
       }));
 
-      // Play architect audio if available
+      // Play architect audio if available (await to prevent overlap)
       if (architectData.audioData) {
-        playAudio(architectData.audioData);
+        await playAudio(architectData.audioData);
       }
 
-      // Mark architect complete after brief display (async, non-blocking)
-      setTimeout(() => {
-        setAgentStates(prev => ({
-          ...prev,
-          architect: { ...prev.architect, status: 'complete' }
-        }));
-      }, 1000);
+      // Mark architect complete after audio playback
+      setAgentStates(prev => ({
+        ...prev,
+        architect: { ...prev.architect, status: 'complete' }
+      }));
 
       // Backend and Frontend Agents (PARALLEL EXECUTION - started immediately!)
       const [backendResponse, frontendResponse] = await Promise.all([
@@ -355,22 +366,23 @@ export default function Home() {
         qa: { status: 'thinking', message: '' }
       }));
 
-      // Play backend and frontend audio sequentially
+      // Play backend audio and mark complete
       if (backendData.audioData) {
         await playAudio(backendData.audioData);
       }
+      setAgentStates(prev => ({
+        ...prev,
+        backend: { ...prev.backend, status: 'complete' }
+      }));
+
+      // Play frontend audio and mark complete
       if (frontendData.audioData) {
         await playAudio(frontendData.audioData);
       }
-
-      // Mark both as complete after brief display (async, non-blocking)
-      setTimeout(() => {
-        setAgentStates(prev => ({
-          ...prev,
-          backend: { ...prev.backend, status: 'complete' },
-          frontend: { ...prev.frontend, status: 'complete' }
-        }));
-      }, 1000);
+      setAgentStates(prev => ({
+        ...prev,
+        frontend: { ...prev.frontend, status: 'complete' }
+      }));
 
       // QA Agent
       const qaResponse = await fetch('/api/agents/discuss', {
@@ -410,13 +422,10 @@ export default function Home() {
         }
       }));
 
-      // Play QA audio if available
+      // Play QA audio if available and mark complete
       if (qaData.audioData) {
         await playAudio(qaData.audioData);
       }
-
-      // Mark QA as complete
-      await new Promise(resolve => setTimeout(resolve, 1000));
       setAgentStates(prev => ({
         ...prev,
         qa: { ...prev.qa, status: 'complete' }
@@ -431,19 +440,23 @@ export default function Home() {
         agentStates: {
           architect: { 
             status: 'complete', 
-            message: architectData.message || "Error generating response"
+            message: architectData.message || "Error generating response",
+            audioData: architectData.audioData
           },
           backend: { 
             status: 'complete', 
-            message: backendData.message || "Error generating response"
+            message: backendData.message || "Error generating response",
+            audioData: backendData.audioData
           },
           frontend: { 
             status: 'complete', 
-            message: frontendData.message || "Error generating response"
+            message: frontendData.message || "Error generating response",
+            audioData: frontendData.audioData
           },
           qa: { 
             status: 'complete', 
-            message: qaData.message || "Error generating response"
+            message: qaData.message || "Error generating response",
+            audioData: qaData.audioData
           }
         },
         researchData: architectData.researchData || null

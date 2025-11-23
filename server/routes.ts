@@ -285,7 +285,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (audioBuffer) {
           // Convert buffer to base64 for transmission
           audioData = audioBuffer.toString('base64');
-          console.log(`[${agentRole}] Generated ${audioData.length} chars of base64 audio`);
+          const audioSizeKB = Math.round(audioData.length / 1024);
+          console.log(`[${agentRole}] Generated ${audioSizeKB}KB of base64 audio`);
+          
+          // Safeguard: Warn if audio is extremely large (> 1MB base64 ≈ 750KB MP3)
+          if (audioData.length > 1024 * 1024) {
+            console.warn(`[${agentRole}] WARNING: Large audio response (${audioSizeKB}KB) may delay response`);
+          }
         }
       } catch (ttsError: any) {
         console.error(`[${agentRole}] TTS generation failed:`, ttsError.message);
