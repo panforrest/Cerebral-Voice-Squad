@@ -183,6 +183,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.warn('[Brave Search] Research failed, continuing without research data:', error.message);
           }
         }
+        
+        // CRITICAL: If research was just performed (first time), return ONLY the research data
+        // Do NOT call Gemini yet - wait for user to enable "Apply Research" and send new request
+        if (researchData) {
+          console.log('[Brave Search] Returning research data WITHOUT Gemini processing - waiting for user approval');
+          return res.json({
+            message: `📚 Research Complete!\n\nI found ${researchData.results.length} relevant sources for: "${transcript}"\n\nTop Result:\n${researchData.results[0].title}\n${researchData.results[0].description}\n\nTo implement this request, enable "Apply Research" and send another message.`,
+            researchData,
+            audioData: null, // No audio yet - just research results
+          });
+        }
       }
 
       // Build context-aware prompt with summarization
