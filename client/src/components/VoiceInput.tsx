@@ -201,6 +201,19 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         return;
       }
       
+      // AUTO-RESTART if user didn't manually stop AND we have content
+      // This prevents Chrome from auto-ending when you pause while speaking
+      if (!isStoppedByUserRef.current && fullTranscriptRef.current.trim()) {
+        console.log("⚡ Chrome auto-ended, but user is still speaking - restarting!");
+        try {
+          recognitionRef.current?.start();
+          return; // Don't process yet - keep listening!
+        } catch (e) {
+          console.log("Could not restart:", e);
+          // If restart fails, fall through to send what we have
+        }
+      }
+      
       // Clear timeout
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
