@@ -144,7 +144,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Agent discussion endpoint
   app.post('/api/agents/discuss', async (req, res) => {
     try {
-      const { transcript, agentRole, context, demoMode = false } = req.body;
+      const { transcript, agentRole, context, demoMode = false, previousResearch = null } = req.body;
 
       if (!transcript || !agentRole) {
         return res.status(400).json({ 
@@ -160,8 +160,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // BRAVE SEARCH INTEGRATION: Perform research for Architect agent if needed
+      // Only trigger NEW research if no previous research exists (Step 2 of workflow)
       let researchData: ResearchData | null = null;
-      if (agentRole === 'architect' && shouldPerformResearch(transcript)) {
+      if (agentRole === 'architect' && !previousResearch && shouldPerformResearch(transcript)) {
         console.log('[Brave Search] Research keywords detected - triggering search for Architect');
         
         if (MOCK_BRAVE_SEARCH) {
@@ -186,11 +187,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Build context-aware prompt with summarization
       let prompt = `User request: "${transcript}"\n\n`;
       
-      // Add BRAVE SEARCH RESULTS if research was performed
-      if (researchData) {
+      // Add BRAVE SEARCH RESULTS if research was performed OR if previousResearch exists
+      const activeResearch = researchData || previousResearch;
+      if (activeResearch) {
         prompt += "🔍 RESEARCH FINDINGS (Brave Search):\n";
-        prompt += researchData.summary + "\n\n";
-        prompt += "Use these research findings to inform your architectural decisions and recommendations.\n\n";
+        prompt += activeResearch.summary + "\n\n";
+        if (previousResearch) {
+          prompt += "The user has reviewed these research findings and is now asking you to implement based on this information.\n";
+        }
+        prompt += "Use these research findings to inform your decisions and recommendations.\n\n";
       }
       
       // Add SUMMARIZED context from previous agents to prevent token overflow

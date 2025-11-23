@@ -12,6 +12,8 @@ interface SearchResult {
 interface ResearchData {
   query: string;
   results: SearchResult[];
+  allResults?: SearchResult[];
+  totalAvailable?: number;
   summary: string;
 }
 
@@ -20,6 +22,9 @@ interface ResearchSourcesProps {
 }
 
 export default function ResearchSources({ data }: ResearchSourcesProps) {
+  const displayCount = data.results.length;
+  const totalCount = data.totalAvailable || data.results.length;
+  
   return (
     <Card className="mb-4" data-testid="card-research-sources">
       <CardHeader className="pb-3">
@@ -33,9 +38,14 @@ export default function ResearchSources({ data }: ResearchSourcesProps) {
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        <p className="text-sm text-muted-foreground italic">
-          Query: "{data.query}"
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground italic">
+            Query: "{data.query}"
+          </p>
+          <Badge variant="outline" className="text-xs" data-testid="badge-result-count">
+            Showing {displayCount} of {totalCount}
+          </Badge>
+        </div>
         
         <div className="space-y-2">
           {data.results.map((result, index) => (

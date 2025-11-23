@@ -24,6 +24,8 @@ interface SearchResult {
 interface ResearchData {
   query: string;
   results: SearchResult[];
+  allResults?: SearchResult[];
+  totalAvailable?: number;
   summary: string;
 }
 
@@ -142,6 +144,10 @@ export default function Home() {
     setIsProcessing(true);
     
     const context: { role: string; message: string }[] = [];
+    
+    // Include previous research data in context if available (for Step 3 of workflow)
+    // This allows agents to reference research when implementing based on findings
+    let previousResearch: ResearchData | null = researchData;
 
     try {
       // Architect Agent
@@ -157,7 +163,8 @@ export default function Home() {
           transcript: text, 
           agentRole: 'architect',
           context,
-          demoMode
+          demoMode,
+          previousResearch // Include research from Step 2 if available
         })
       });
       
@@ -216,7 +223,8 @@ export default function Home() {
             transcript: text, 
             agentRole: 'backend',
             context,
-            demoMode
+            demoMode,
+            previousResearch // Include research context if available
           })
         }),
         fetch('/api/agents/discuss', {
@@ -226,7 +234,8 @@ export default function Home() {
             transcript: text, 
             agentRole: 'frontend',
             context,
-            demoMode
+            demoMode,
+            previousResearch // Include research context if available
           })
         })
       ]);
@@ -295,7 +304,8 @@ export default function Home() {
           transcript: text, 
           agentRole: 'qa',
           context,
-          demoMode
+          demoMode,
+          previousResearch // Include research context if available
         })
       });
       
