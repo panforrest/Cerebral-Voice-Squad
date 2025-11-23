@@ -54,6 +54,7 @@ export default function Home() {
   const [showCode, setShowCode] = useState(true);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
+  const [demoMode, setDemoMode] = useState(false);
 
   // Agent states
   const [agentStates, setAgentStates] = useState<Record<string, AgentState>>({
@@ -139,7 +140,8 @@ export default function Home() {
         body: JSON.stringify({ 
           transcript: text, 
           agentRole: 'architect',
-          context 
+          context,
+          demoMode
         })
       });
       
@@ -184,7 +186,8 @@ export default function Home() {
         body: JSON.stringify({ 
           transcript: text, 
           agentRole: 'backend',
-          context 
+          context,
+          demoMode
         })
       });
       
@@ -229,7 +232,8 @@ export default function Home() {
         body: JSON.stringify({ 
           transcript: text, 
           agentRole: 'frontend',
-          context 
+          context,
+          demoMode
         })
       });
       
@@ -274,7 +278,8 @@ export default function Home() {
         body: JSON.stringify({ 
           transcript: text, 
           agentRole: 'qa',
-          context 
+          context,
+          demoMode
         })
       });
       
@@ -363,6 +368,16 @@ export default function Home() {
   return (
     <div className="flex flex-col h-screen">
       <Header 
+        demoMode={demoMode}
+        onDemoModeToggle={(enabled) => {
+          setDemoMode(enabled);
+          toast({
+            title: enabled ? "🎬 Demo Mode Enabled" : "✨ Production Mode Enabled",
+            description: enabled 
+              ? "Using Gemini 2.5 Flash for faster responses (~10-15s per agent)" 
+              : "Using Gemini 3 Pro for highest quality responses (~30-60s per agent)",
+          });
+        }}
         onNewConversation={() => {
           console.log('New conversation');
           setTranscript("");
