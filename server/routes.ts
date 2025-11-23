@@ -9,36 +9,33 @@ const MOCK_BRAVE_SEARCH = process.env.MOCK_BRAVE_SEARCH === 'true';
 
 function getMockResearchData(query: string): ResearchData {
   console.log('[Mock Research] Generating mock data for:', query);
+  
+  const allMockResults = [
+    {
+      title: "Best Practices for Modern Authentication",
+      url: "https://auth0.com/docs/best-practices",
+      description: "Comprehensive guide covering OAuth 2.0, OpenID Connect, JWT tokens, and secure session management for modern applications."
+    },
+    {
+      title: "OAuth 2.0 Implementation Guide - MDN",
+      url: "https://developer.mozilla.org/en-US/docs/Web/Security/OAuth",
+      description: "Mozilla's complete walkthrough of implementing OAuth 2.0 authentication flows with code examples and security considerations."
+    },
+    {
+      title: "JWT Authentication Tutorial",
+      url: "https://jwt.io/introduction",
+      description: "Learn how to implement JSON Web Tokens for stateless authentication in web applications with best practices."
+    }
+  ];
+  
+  const topResult = allMockResults[0];
+  
   return {
     query: query,
-    results: [
-      {
-        title: "Best Practices for Modern Authentication",
-        url: "https://auth0.com/docs/best-practices",
-        description: "Comprehensive guide covering OAuth 2.0, OpenID Connect, JWT tokens, and secure session management for modern applications."
-      },
-      {
-        title: "OAuth 2.0 Implementation Guide - MDN",
-        url: "https://developer.mozilla.org/en-US/docs/Web/Security/OAuth",
-        description: "Mozilla's complete walkthrough of implementing OAuth 2.0 authentication flows with code examples and security considerations."
-      },
-      {
-        title: "JWT Authentication Tutorial",
-        url: "https://jwt.io/introduction",
-        description: "Learn how to implement JSON Web Tokens for stateless authentication in web applications with best practices."
-      }
-    ],
-    summary: `1. Best Practices for Modern Authentication
-   Comprehensive guide covering OAuth 2.0, OpenID Connect, JWT tokens, and secure session management for modern applications.
-   Source: https://auth0.com/docs/best-practices
-
-2. OAuth 2.0 Implementation Guide - MDN
-   Mozilla's complete walkthrough of implementing OAuth 2.0 authentication flows with code examples and security considerations.
-   Source: https://developer.mozilla.org/en-US/docs/Web/Security/OAuth
-
-3. JWT Authentication Tutorial
-   Learn how to implement JSON Web Tokens for stateless authentication in web applications with best practices.
-   Source: https://jwt.io/introduction`
+    results: [topResult], // Only return top 1 for display
+    allResults: allMockResults, // Include all for metadata
+    totalAvailable: allMockResults.length,
+    summary: `${topResult.title}\n${topResult.description}\nSource: ${topResult.url}`
   };
 }
 
