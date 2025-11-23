@@ -176,28 +176,47 @@ export default function Home() {
       setAgentStates(prev => ({
         ...prev,
         architect: { ...prev.architect, status: 'complete' },
-        backend: { status: 'thinking', message: '' }
+        backend: { status: 'thinking', message: '' },
+        frontend: { status: 'thinking', message: '' }
       }));
 
-      // Backend Agent
-      const backendResponse = await fetch('/api/agents/discuss', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          transcript: text, 
-          agentRole: 'backend',
-          context,
-          demoMode
+      // Backend and Frontend Agents (PARALLEL EXECUTION)
+      const [backendResponse, frontendResponse] = await Promise.all([
+        fetch('/api/agents/discuss', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            transcript: text, 
+            agentRole: 'backend',
+            context,
+            demoMode
+          })
+        }),
+        fetch('/api/agents/discuss', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            transcript: text, 
+            agentRole: 'frontend',
+            context,
+            demoMode
+          })
         })
-      });
+      ]);
       
       if (!backendResponse.ok) {
         throw new Error(`Backend API error: ${backendResponse.status}`);
       }
+      if (!frontendResponse.ok) {
+        throw new Error(`Frontend API error: ${frontendResponse.status}`);
+      }
       
-      const backendData = await backendResponse.json();
+      const [backendData, frontendData] = await Promise.all([
+        backendResponse.json(),
+        frontendResponse.json()
+      ]);
       
-      // Show warning if prompt was too large or truncated (unless in Demo Mode)
+      // Show warnings if prompt was too large or truncated (unless in Demo Mode)
       if (backendData.warning && !demoMode) {
         toast({
           title: backendData.truncated ? "⚠️ Response Truncated" : "⚠️ Complex Request",
@@ -206,44 +225,6 @@ export default function Home() {
           duration: 8000,
         });
       }
-      
-      setAgentStates(prev => ({
-        ...prev,
-        backend: { 
-          status: 'speaking', 
-          message: backendData.message || "Error generating response"
-        }
-      }));
-
-      context.push({ role: 'Backend', message: backendData.message });
-
-      // Mark backend as complete before moving to frontend
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      setAgentStates(prev => ({
-        ...prev,
-        backend: { ...prev.backend, status: 'complete' },
-        frontend: { status: 'thinking', message: '' }
-      }));
-
-      // Frontend Agent
-      const frontendResponse = await fetch('/api/agents/discuss', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          transcript: text, 
-          agentRole: 'frontend',
-          context,
-          demoMode
-        })
-      });
-      
-      if (!frontendResponse.ok) {
-        throw new Error(`Frontend API error: ${frontendResponse.status}`);
-      }
-      
-      const frontendData = await frontendResponse.json();
-      
-      // Show warning if prompt was too large or truncated (unless in Demo Mode)
       if (frontendData.warning && !demoMode) {
         toast({
           title: frontendData.truncated ? "⚠️ Response Truncated" : "⚠️ Complex Request",
@@ -255,18 +236,24 @@ export default function Home() {
       
       setAgentStates(prev => ({
         ...prev,
+        backend: { 
+          status: 'speaking', 
+          message: backendData.message || "Error generating response"
+        },
         frontend: { 
           status: 'speaking', 
           message: frontendData.message || "Error generating response"
         }
       }));
 
+      context.push({ role: 'Backend', message: backendData.message });
       context.push({ role: 'Frontend', message: frontendData.message });
 
-      // Mark frontend as complete before moving to QA
+      // Mark both as complete before moving to QA
       await new Promise(resolve => setTimeout(resolve, 1000));
       setAgentStates(prev => ({
         ...prev,
+        backend: { ...prev.backend, status: 'complete' },
         frontend: { ...prev.frontend, status: 'complete' },
         qa: { status: 'thinking', message: '' }
       }));
