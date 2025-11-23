@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { GoogleGenAI } from "@google/genai";
+import { performResearch, shouldPerformResearch, type ResearchData } from "./brave-search";
 
 // Initialize Gemini using Replit AI Integrations (no API key required!)
 // Phase 3 Upgrade: Using Gemini 3 Pro Preview for enhanced reasoning and 1M context window
@@ -123,8 +124,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // BRAVE SEARCH INTEGRATION: Perform research for Architect agent if needed
+      let researchData: ResearchData | null = null;
+      if (agentRole === 'architect' && shouldPerformResearch(transcript)) {
+        console.log('[Brave Search] Research needed - triggering search for Architect');
+        researchData = await performResearch(transcript);
+      }
+
       // Build context-aware prompt with summarization
       let prompt = `User request: "${transcript}"\n\n`;
+      
+      // Add BRAVE SEARCH RESULTS if research was performed
+      if (researchData) {
+        prompt += "🔍 RESEARCH FINDINGS (Brave Search):\n";
+        prompt += researchData.summary + "\n\n";
+        prompt += "Use these research findings to inform your architectural decisions and recommendations.\n\n";
+      }
       
       // Add SUMMARIZED context from previous agents to prevent token overflow
       if (context && context.length > 0) {
@@ -209,6 +224,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: message.trim(),
         warning,
         truncated: wasTruncated,
+        researchData,
         tokenInfo: {
           promptTokens,
           allocatedOutputTokens: safeOutputTokens,

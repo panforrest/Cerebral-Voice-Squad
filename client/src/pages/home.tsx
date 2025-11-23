@@ -4,6 +4,7 @@ import VoiceInput from "@/components/VoiceInput";
 import AgentCard, { type AgentStatus } from "@/components/AgentCard";
 import CodeDisplay from "@/components/CodeDisplay";
 import ConversationHistory from "@/components/ConversationHistory";
+import ResearchSources from "@/components/ResearchSources";
 import { Compass, Database, Palette, Shield, ChevronLeft, ChevronRight, Code2, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -14,12 +15,25 @@ interface AgentState {
   message: string;
 }
 
+interface SearchResult {
+  title: string;
+  url: string;
+  description: string;
+}
+
+interface ResearchData {
+  query: string;
+  results: SearchResult[];
+  summary: string;
+}
+
 interface Conversation {
   id: string;
   timestamp: Date;
   command: string;
   status: 'completed' | 'in-progress' | 'failed';
   agentStates?: Record<string, AgentState>;
+  researchData?: ResearchData | null;
 }
 
 // Extract code blocks from agent responses
@@ -55,6 +69,7 @@ export default function Home() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
   const [demoMode, setDemoMode] = useState(false);
+  const [researchData, setResearchData] = useState<ResearchData | null>(null);
 
   // Agent states
   const [agentStates, setAgentStates] = useState<Record<string, AgentState>>({
@@ -72,6 +87,7 @@ export default function Home() {
     setActiveConversation(conversationId);
     setTranscript(conversation.command);
     setAgentStates(conversation.agentStates);
+    setResearchData(conversation.researchData || null);
     
     toast({
       title: "Conversation Loaded",
@@ -151,6 +167,16 @@ export default function Home() {
       
       const architectData = await architectResponse.json();
       context.push({ role: 'Architect', message: architectData.message });
+      
+      // Store research data if available
+      if (architectData.researchData) {
+        setResearchData(architectData.researchData);
+        toast({
+          title: "🔍 Research Completed",
+          description: `Found ${architectData.researchData.results.length} relevant sources via Brave Search`,
+          duration: 4000,
+        });
+      }
       
       // Show warning if prompt was too large or truncated (unless in Demo Mode)
       if (architectData.warning && !demoMode) {
@@ -327,7 +353,8 @@ export default function Home() {
             status: 'complete', 
             message: qaData.message || "Error generating response"
           }
-        }
+        },
+        researchData
       };
       setConversations(prev => [newConversation, ...prev]);
       setActiveConversation(newConversation.id);
@@ -371,6 +398,7 @@ export default function Home() {
         onNewConversation={() => {
           console.log('New conversation');
           setTranscript("");
+          setResearchData(null);
           setAgentStates({
             architect: { status: 'idle', message: '' },
             backend: { status: 'idle', message: '' },
@@ -449,6 +477,11 @@ export default function Home() {
                     <p className="text-lg" data-testid="text-user-transcript">{transcript}</p>
                   </div>
                 </div>
+              )}
+
+              {/* Research Sources */}
+              {researchData && (
+                <ResearchSources data={researchData} />
               )}
 
               {/* Agent Cards */}
