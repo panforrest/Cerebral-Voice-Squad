@@ -499,10 +499,22 @@ export default function Home() {
                 const codeBlocks = extractCodeFromResponses(agentStates);
                 return codeBlocks.length > 0 && (
                   <div className="space-y-4">
-                    <h3 className="text-2xl font-semibold flex items-center gap-2">
-                      <Code2 className="w-6 h-6" />
-                      Generated Code
-                    </h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-2xl font-semibold flex items-center gap-2">
+                        <Code2 className="w-6 h-6" />
+                        Generated Code
+                      </h3>
+                      <Button 
+                        onClick={handleDownloadAllCode}
+                        variant="default"
+                        size="sm"
+                        className="gap-2"
+                        data-testid="button-download-all-main"
+                      >
+                        <Download className="w-4 h-4" />
+                        Download All ({codeBlocks.length} file{codeBlocks.length > 1 ? 's' : ''})
+                      </Button>
+                    </div>
                     {codeBlocks.map((block, index) => (
                       <CodeDisplay 
                         key={index}
@@ -525,19 +537,21 @@ export default function Home() {
               <h2 className="font-semibold">Code Preview</h2>
               <div className="flex items-center gap-1">
                 <Button
-                  variant="ghost"
-                  size="icon"
+                  variant="outline"
+                  size="sm"
                   onClick={handleDownloadAllCode}
                   data-testid="button-download-code"
-                  title="Download all code"
+                  className="gap-2"
                 >
                   <Download className="w-4 h-4" />
+                  Download All
                 </Button>
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={() => setShowCode(false)}
                   data-testid="button-hide-code"
+                  title="Hide code preview"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </Button>
