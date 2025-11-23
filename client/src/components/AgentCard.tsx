@@ -51,8 +51,6 @@ export default function AgentCard({
     switch (status) {
       case 'thinking':
         return <Badge variant="secondary" className="gap-1"><Loader2 className="w-3 h-3 animate-spin" />Thinking</Badge>;
-      case 'speaking':
-        return <Badge variant="default" className="gap-1">Speaking</Badge>;
       case 'complete':
         return <Badge variant="outline" className="gap-1"><Check className="w-3 h-3" />Complete</Badge>;
       default:
@@ -76,7 +74,7 @@ export default function AgentCard({
 
   return (
     <Card 
-      className={`h-80 flex flex-col transition-all duration-300 ${status === 'speaking' ? 'ring-2 ring-primary' : ''}`}
+      className="h-80 flex flex-col transition-all duration-300"
       data-testid={`card-agent-${agentType}`}
     >
       <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-3 shrink-0">
@@ -106,7 +104,7 @@ export default function AgentCard({
               {isPlaying ? (
                 <>
                   <Pause className="w-4 h-4" />
-                  Stop
+                  Pause
                 </>
               ) : (
                 <>

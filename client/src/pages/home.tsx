@@ -42,29 +42,56 @@ interface Conversation {
   researchData?: ResearchData | null;
 }
 
-// Global audio control - allows stopping audio playback
-let currentAudio: HTMLAudioElement | null = null;
-let currentAudioUrl: string | null = null;
+// Per-agent audio management for pause/resume support
+const agentAudioMap = new Map<string, { audio: HTMLAudioElement; url: string }>();
 
-// Stop any currently playing audio
-function stopCurrentAudio() {
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
-    currentAudio = null;
-  }
-  if (currentAudioUrl) {
-    URL.revokeObjectURL(currentAudioUrl);
-    currentAudioUrl = null;
+// Stop and cleanup audio for a specific agent
+function stopAgentAudio(agentType: string) {
+  const audioData = agentAudioMap.get(agentType);
+  if (audioData) {
+    audioData.audio.pause();
+    audioData.audio.currentTime = 0;
+    URL.revokeObjectURL(audioData.url);
+    agentAudioMap.delete(agentType);
   }
 }
 
-// Play audio from base64 data with robust error handling
-function playAudio(base64Audio: string, onStart?: () => void, onEnd?: () => void): Promise<void> {
+// Pause audio for a specific agent (keeps position)
+function pauseAgentAudio(agentType: string) {
+  const audioData = agentAudioMap.get(agentType);
+  if (audioData) {
+    audioData.audio.pause();
+  }
+}
+
+// Resume audio for a specific agent (from current position)
+function resumeAgentAudio(agentType: string) {
+  const audioData = agentAudioMap.get(agentType);
+  if (audioData) {
+    audioData.audio.play().catch((error) => {
+      console.warn('Audio resume failed:', error.message);
+    });
+  }
+}
+
+// Play or resume audio for a specific agent
+function playOrResumeAudio(
+  agentType: string,
+  base64Audio: string, 
+  onStart?: () => void, 
+  onEnd?: () => void
+): Promise<void> {
   return new Promise((resolve) => {
-    // Stop any currently playing audio
-    stopCurrentAudio();
+    // Check if audio already exists (paused)
+    const existingAudio = agentAudioMap.get(agentType);
+    if (existingAudio) {
+      // Resume from paused position
+      if (onStart) onStart();
+      resumeAgentAudio(agentType);
+      return;
+    }
     
+    // Create new audio
     let url: string | null = null;
     
     try {
@@ -76,21 +103,15 @@ function playAudio(base64Audio: string, onStart?: () => void, onEnd?: () => void
       }
       const blob = new Blob([bytes], { type: 'audio/mp3' });
       url = URL.createObjectURL(blob);
-      currentAudioUrl = url;
       
       // Create and play audio element
       const audio = new Audio(url);
-      currentAudio = audio;
+      agentAudioMap.set(agentType, { audio, url });
       
       if (onStart) onStart();
       
       const cleanup = () => {
-        if (url) {
-          URL.revokeObjectURL(url);
-          url = null;
-        }
-        currentAudio = null;
-        currentAudioUrl = null;
+        stopAgentAudio(agentType);
         if (onEnd) onEnd();
       };
       
@@ -102,14 +123,14 @@ function playAudio(base64Audio: string, onStart?: () => void, onEnd?: () => void
       audio.onerror = () => {
         console.warn('Audio playback error - continuing without audio');
         cleanup();
-        resolve(); // Don't reject - allow flow to continue
+        resolve();
       };
       
       // Handle autoplay denials gracefully
       audio.play().catch((error) => {
         console.warn('Audio autoplay denied or failed - continuing without audio:', error.message);
         cleanup();
-        resolve(); // Don't reject - allow flow to continue
+        resolve();
       });
     } catch (error) {
       console.warn('Audio processing error - continuing without audio:', error);
@@ -117,7 +138,7 @@ function playAudio(base64Audio: string, onStart?: () => void, onEnd?: () => void
         URL.revokeObjectURL(url);
       }
       if (onEnd) onEnd();
-      resolve(); // Don't reject - allow flow to continue
+      resolve();
     }
   });
 }
@@ -176,13 +197,14 @@ export default function Home() {
     qa: { status: 'idle', message: '' },
   });
 
-  // Individual agent audio handlers
+  // Individual agent audio handlers with pause/resume support
   const handlePlayAgent = (agentType: 'architect' | 'backend' | 'frontend' | 'qa') => {
     const audioData = agentStates[agentType].audioData;
     if (!audioData) return;
     
     setPlayingAgent(agentType);
-    playAudio(
+    playOrResumeAudio(
+      agentType,
       audioData,
       () => setIsAudioPlaying(true),
       () => {
@@ -192,10 +214,12 @@ export default function Home() {
     );
   };
 
-  const handleStopAgent = () => {
-    stopCurrentAudio();
-    setIsAudioPlaying(false);
-    setPlayingAgent(null);
+  const handlePauseAgent = () => {
+    if (playingAgent) {
+      pauseAgentAudio(playingAgent);
+      setIsAudioPlaying(false);
+      setPlayingAgent(null);
+    }
   };
 
   const handleSelectConversation = (conversationId: string) => {
@@ -324,7 +348,7 @@ export default function Home() {
       setAgentStates(prev => ({
         ...prev,
         architect: { 
-          status: 'speaking', 
+          status: 'complete', 
           message: architectData.message || "Error generating response",
           audioData: architectData.audioData
         },
@@ -336,7 +360,8 @@ export default function Home() {
       // Auto-play architect audio (NON-BLOCKING - don't await!)
       if (architectData.audioData) {
         setPlayingAgent('architect');
-        playAudio(
+        playOrResumeAudio(
+          'architect',
           architectData.audioData,
           () => setIsAudioPlaying(true),
           () => {
@@ -349,12 +374,6 @@ export default function Home() {
             }));
           }
         );
-      } else {
-        // No audio, mark complete immediately
-        setAgentStates(prev => ({
-          ...prev,
-          architect: { ...prev.architect, status: 'complete' }
-        }));
       }
 
       // START ALL REMAINING AGENTS IMMEDIATELY (while Architect is still speaking!)
@@ -680,7 +699,7 @@ export default function Home() {
                       audioUrl={agentStates.architect.audioData ? "available" : undefined}
                       isPlaying={playingAgent === 'architect'}
                       onPlayAudio={() => handlePlayAgent('architect')}
-                      onStopAudio={handleStopAgent}
+                      onStopAudio={handlePauseAgent}
                     />
                     
                     <AgentCard
@@ -693,7 +712,7 @@ export default function Home() {
                       audioUrl={agentStates.backend.audioData ? "available" : undefined}
                       isPlaying={playingAgent === 'backend'}
                       onPlayAudio={() => handlePlayAgent('backend')}
-                      onStopAudio={handleStopAgent}
+                      onStopAudio={handlePauseAgent}
                     />
                     
                     <AgentCard
@@ -706,7 +725,7 @@ export default function Home() {
                       audioUrl={agentStates.frontend.audioData ? "available" : undefined}
                       isPlaying={playingAgent === 'frontend'}
                       onPlayAudio={() => handlePlayAgent('frontend')}
-                      onStopAudio={handleStopAgent}
+                      onStopAudio={handlePauseAgent}
                     />
                     
                     <AgentCard
@@ -719,7 +738,7 @@ export default function Home() {
                       audioUrl={agentStates.qa.audioData ? "available" : undefined}
                       isPlaying={playingAgent === 'qa'}
                       onPlayAudio={() => handlePlayAgent('qa')}
-                      onStopAudio={handleStopAgent}
+                      onStopAudio={handlePauseAgent}
                     />
                   </div>
                 </div>
