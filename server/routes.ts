@@ -81,7 +81,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Agent discussion endpoint
   app.post('/api/agents/discuss', async (req, res) => {
     try {
-      const { transcript, agentRole, context } = req.body;
+      const { transcript, agentRole, context, demoMode = false } = req.body;
 
       if (!transcript || !agentRole) {
         return res.status(400).json({ 
@@ -114,22 +114,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const fullPrompt = `${systemPrompt}\n\n${prompt}\n\nAs the ${agentRole} agent, provide your detailed analysis and recommendations.`;
 
       // Call Gemini AI with token safeguards
+      // Demo Mode: Use faster gemini-2.5-flash for quick demos (~10-15s per agent)
+      // Production: Use gemini-3-pro-preview for highest quality (~30-60s per agent)
+      const model = demoMode ? "gemini-2.5-flash" : "gemini-3-pro-preview";
       const promptTokens = estimateTokenCount(fullPrompt);
-      const maxModelTokens = 1000000; // Gemini 3 Pro Preview: 1M context window!
+      const maxModelTokens = demoMode ? 8192 : 1000000; // Flash: 8K, Pro: 1M context
       const maxOutputTokens = 8192; // Maximum output tokens per response
-      const safeOutputTokens = Math.min(maxOutputTokens, Math.max(2000, maxOutputTokens - Math.min(promptTokens, 10000)));
+      const safeOutputTokens = Math.min(maxOutputTokens, Math.max(demoMode ? 1000 : 2000, maxOutputTokens - Math.min(promptTokens, 10000)));
       
+      console.log(`[${agentRole}] Mode: ${demoMode ? 'DEMO (Fast)' : 'PRODUCTION (High Quality)'}`);
       console.log(`[${agentRole}] Full prompt: ${fullPrompt.length} chars (~${promptTokens} tokens)`);
       console.log(`[${agentRole}] Allocating ${safeOutputTokens} tokens for output`);
-      console.log(`[${agentRole}] Model: gemini-3-pro-preview (1M context window)`);
+      console.log(`[${agentRole}] Model: ${model} (${maxModelTokens.toLocaleString()} context window)`);
       
-      // With 1M context, we're unlikely to hit limits, but still warn for extremely large prompts
-      if (promptTokens > 100000) {
-        console.warn(`[${agentRole}] WARNING: Very large prompt (${promptTokens} tokens). Consider breaking into smaller requests.`);
+      // Warn for large prompts based on model
+      const warningThreshold = demoMode ? maxModelTokens * 0.7 : 100000;
+      if (promptTokens > warningThreshold) {
+        console.warn(`[${agentRole}] WARNING: Large prompt (${promptTokens} tokens). May truncate response.`);
       }
       
       const response = await ai.models.generateContent({
-        model: "gemini-3-pro-preview",
+        model,
         contents: fullPrompt,
         config: {
           maxOutputTokens: safeOutputTokens,
@@ -164,8 +169,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (wasTruncated) {
         warning = `The ${agentRole} agent's response was truncated due to output length limits. The analysis may be incomplete. Consider simplifying your request.`;
         console.warn(`[${agentRole}] TRUNCATED: finishReason=${finishReason}`);
-      } else if (promptTokens > 100000) {
+      } else if (!demoMode && promptTokens > 100000) {
         warning = `Your request is extremely complex (${Math.floor(promptTokens / 1000)}K tokens). With Gemini 3 Pro's 1M context window, this should work, but consider breaking into smaller requests if issues occur.`;
+      } else if (demoMode && promptTokens > maxModelTokens * 0.7) {
+        warning = `Your request is complex. Demo mode uses a faster model with smaller context. Switch to Production mode for better handling of complex requests.`;
       }
 
       res.json({ 
