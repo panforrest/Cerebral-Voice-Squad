@@ -61,89 +61,166 @@ export default function Home() {
     qa: { status: 'idle', message: '' },
   });
 
-  const handleTranscript = (text: string) => {
+  const handleTranscript = async (text: string) => {
     setTranscript(text);
     setIsProcessing(true);
     
-    // Simulate agent discussion
-    setTimeout(() => {
+    const context: { role: string; message: string }[] = [];
+
+    try {
+      // Architect Agent
       setAgentStates(prev => ({
         ...prev,
         architect: { status: 'thinking', message: '' }
       }));
-    }, 500);
 
-    setTimeout(() => {
+      const architectResponse = await fetch('/api/agents/discuss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          transcript: text, 
+          agentRole: 'architect',
+          context 
+        })
+      });
+      
+      if (!architectResponse.ok) {
+        throw new Error(`Architect API error: ${architectResponse.status}`);
+      }
+      
+      const architectData = await architectResponse.json();
+      
       setAgentStates(prev => ({
         ...prev,
         architect: { 
           status: 'speaking', 
-          message: "I'll use a sidebar layout with protected routes and implement a clean component hierarchy for the dashboard."
+          message: architectData.message || "Error generating response"
         }
       }));
-    }, 1500);
 
-    setTimeout(() => {
+      context.push({ role: 'Architect', message: architectData.message });
+
+      // Mark architect as complete before moving to backend
+      await new Promise(resolve => setTimeout(resolve, 1000));
       setAgentStates(prev => ({
         ...prev,
         architect: { ...prev.architect, status: 'complete' },
         backend: { status: 'thinking', message: '' }
       }));
-    }, 3000);
 
-    setTimeout(() => {
+      // Backend Agent
+      const backendResponse = await fetch('/api/agents/discuss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          transcript: text, 
+          agentRole: 'backend',
+          context 
+        })
+      });
+      
+      if (!backendResponse.ok) {
+        throw new Error(`Backend API error: ${backendResponse.status}`);
+      }
+      
+      const backendData = await backendResponse.json();
+      
       setAgentStates(prev => ({
         ...prev,
         backend: { 
           status: 'speaking', 
-          message: "I'll create JWT auth endpoints and a users table with session management using Express and PostgreSQL."
+          message: backendData.message || "Error generating response"
         }
       }));
-    }, 4000);
 
-    setTimeout(() => {
+      context.push({ role: 'Backend', message: backendData.message });
+
+      // Mark backend as complete before moving to frontend
+      await new Promise(resolve => setTimeout(resolve, 1000));
       setAgentStates(prev => ({
         ...prev,
         backend: { ...prev.backend, status: 'complete' },
         frontend: { status: 'thinking', message: '' }
       }));
-    }, 5500);
 
-    setTimeout(() => {
+      // Frontend Agent
+      const frontendResponse = await fetch('/api/agents/discuss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          transcript: text, 
+          agentRole: 'frontend',
+          context 
+        })
+      });
+      
+      if (!frontendResponse.ok) {
+        throw new Error(`Frontend API error: ${frontendResponse.status}`);
+      }
+      
+      const frontendData = await frontendResponse.json();
+      
       setAgentStates(prev => ({
         ...prev,
         frontend: { 
           status: 'speaking', 
-          message: "I'll build a login form with shadcn components and integrate it with the authentication system."
+          message: frontendData.message || "Error generating response"
         }
       }));
-    }, 6500);
 
-    setTimeout(() => {
+      context.push({ role: 'Frontend', message: frontendData.message });
+
+      // Mark frontend as complete before moving to QA
+      await new Promise(resolve => setTimeout(resolve, 1000));
       setAgentStates(prev => ({
         ...prev,
         frontend: { ...prev.frontend, status: 'complete' },
         qa: { status: 'thinking', message: '' }
       }));
-    }, 8000);
 
-    setTimeout(() => {
+      // QA Agent
+      const qaResponse = await fetch('/api/agents/discuss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          transcript: text, 
+          agentRole: 'qa',
+          context 
+        })
+      });
+      
+      if (!qaResponse.ok) {
+        throw new Error(`QA API error: ${qaResponse.status}`);
+      }
+      
+      const qaData = await qaResponse.json();
+      
       setAgentStates(prev => ({
         ...prev,
         qa: { 
           status: 'speaking', 
-          message: "I'll test invalid credentials, session expiration, and ensure proper error handling for edge cases."
+          message: qaData.message || "Error generating response"
         }
       }));
-    }, 9000);
 
-    setTimeout(() => {
+      // Mark QA as complete
+      await new Promise(resolve => setTimeout(resolve, 1000));
       setAgentStates(prev => ({
         ...prev,
         qa: { ...prev.qa, status: 'complete' }
       }));
+
+    } catch (error) {
+      console.error('Error during agent discussion:', error);
+      setAgentStates({
+        architect: { status: 'idle', message: '' },
+        backend: { status: 'idle', message: '' },
+        frontend: { status: 'idle', message: '' },
+        qa: { status: 'idle', message: 'Error: Failed to connect to AI agents. Please try again.' },
+      });
+    } finally {
       setIsProcessing(false);
-    }, 10500);
+    }
   };
 
   return (
