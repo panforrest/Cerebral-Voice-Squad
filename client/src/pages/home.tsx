@@ -644,6 +644,24 @@ export default function Home() {
                   </div>
                 );
               })()}
+
+              {/* Follow-up Voice Input */}
+              {transcript && agentStates.qa.status === 'complete' && (
+                <div className="space-y-4 pt-8 border-t">
+                  <div className="text-center space-y-2">
+                    <h3 className="text-2xl font-semibold">Ask a Follow-Up Question</h3>
+                    <p className="text-muted-foreground">
+                      Want to research best practices or request modifications? Use your voice to continue.
+                    </p>
+                  </div>
+                  <div className="flex justify-center">
+                    <VoiceInput 
+                      onTranscript={handleTranscript}
+                      isProcessing={isProcessing}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </ScrollArea>
         </div>
