@@ -91,24 +91,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         ],
         config: {
-          maxOutputTokens: 300, // Increased for better responses
+          maxOutputTokens: 300,
           temperature: 0.7,
         }
       });
 
-      console.log(`[${agentRole}] Gemini response received:`, JSON.stringify(response).substring(0, 200));
-      
       // Extract text from response
-      let message = "";
-      if (response.text) {
-        message = response.text;
-      } else if (response.candidates && response.candidates[0]?.content?.parts?.[0]?.text) {
-        message = response.candidates[0].content.parts[0].text;
-      } else {
-        message = "I apologize, but I couldn't generate a response.";
-      }
+      const message = response.text || "I apologize, but I couldn't generate a response.";
       
-      console.log(`[${agentRole}] Extracted message length: ${message.length}`);
+      console.log(`[${agentRole}] Full message: ${message.substring(0, 100)}... (${message.length} chars)`);
 
       res.json({ message: message.trim() });
     } catch (error: any) {
