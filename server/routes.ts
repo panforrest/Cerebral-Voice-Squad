@@ -4,6 +4,44 @@ import { storage } from "./storage";
 import { GoogleGenAI } from "@google/genai";
 import { performResearch, shouldPerformResearch, type ResearchData } from "./brave-search";
 
+// Mock research data for testing when Brave Search API is unavailable
+const MOCK_BRAVE_SEARCH = process.env.MOCK_BRAVE_SEARCH === 'true';
+
+function getMockResearchData(query: string): ResearchData {
+  console.log('[Mock Research] Generating mock data for:', query);
+  return {
+    query: query,
+    results: [
+      {
+        title: "Best Practices for Modern Authentication",
+        url: "https://auth0.com/docs/best-practices",
+        description: "Comprehensive guide covering OAuth 2.0, OpenID Connect, JWT tokens, and secure session management for modern applications."
+      },
+      {
+        title: "OAuth 2.0 Implementation Guide - MDN",
+        url: "https://developer.mozilla.org/en-US/docs/Web/Security/OAuth",
+        description: "Mozilla's complete walkthrough of implementing OAuth 2.0 authentication flows with code examples and security considerations."
+      },
+      {
+        title: "JWT Authentication Tutorial",
+        url: "https://jwt.io/introduction",
+        description: "Learn how to implement JSON Web Tokens for stateless authentication in web applications with best practices."
+      }
+    ],
+    summary: `1. Best Practices for Modern Authentication
+   Comprehensive guide covering OAuth 2.0, OpenID Connect, JWT tokens, and secure session management for modern applications.
+   Source: https://auth0.com/docs/best-practices
+
+2. OAuth 2.0 Implementation Guide - MDN
+   Mozilla's complete walkthrough of implementing OAuth 2.0 authentication flows with code examples and security considerations.
+   Source: https://developer.mozilla.org/en-US/docs/Web/Security/OAuth
+
+3. JWT Authentication Tutorial
+   Learn how to implement JSON Web Tokens for stateless authentication in web applications with best practices.
+   Source: https://jwt.io/introduction`
+  };
+}
+
 // Initialize Gemini using Replit AI Integrations (no API key required!)
 // Phase 3 Upgrade: Using Gemini 3 Pro Preview for enhanced reasoning and 1M context window
 const ai = new GoogleGenAI({
@@ -128,15 +166,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let researchData: ResearchData | null = null;
       if (agentRole === 'architect' && shouldPerformResearch(transcript)) {
         console.log('[Brave Search] Research keywords detected - triggering search for Architect');
-        try {
-          researchData = await performResearch(transcript);
-          if (researchData) {
-            console.log(`[Brave Search] Research completed successfully with ${researchData.results.length} results`);
-          } else {
-            console.log('[Brave Search] Research returned no data - continuing without research');
+        
+        if (MOCK_BRAVE_SEARCH) {
+          // Use mock data for testing/demo purposes
+          console.log('[Mock Research] Using mock data (MOCK_BRAVE_SEARCH=true)');
+          researchData = getMockResearchData(transcript);
+        } else {
+          // Use real Brave Search API
+          try {
+            researchData = await performResearch(transcript);
+            if (researchData) {
+              console.log(`[Brave Search] Research completed successfully with ${researchData.results.length} results`);
+            } else {
+              console.log('[Brave Search] Research returned no data - continuing without research');
+            }
+          } catch (error: any) {
+            console.warn('[Brave Search] Research failed, continuing without research data:', error.message);
           }
-        } catch (error: any) {
-          console.warn('[Brave Search] Research failed, continuing without research data:', error.message);
         }
       }
 

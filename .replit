@@ -52,3 +52,8 @@ externalPort = 3000
 [[ports]]
 localPort = 40857
 externalPort = 3002
+
+[userenv]
+
+[userenv.development]
+MOCK_BRAVE_SEARCH = "true"
