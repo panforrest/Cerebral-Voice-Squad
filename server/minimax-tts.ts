@@ -26,9 +26,9 @@ export const AGENT_VOICES: Record<string, VoiceConfig> = {
     speed: 0.95, // Slightly slower, more thoughtful
   },
   backend: {
-    voiceId: 'Audiobook_male_2', // Technical male voice
+    voiceId: 'male-qn-qingse', // Technical male voice (deeper tone)
     emotion: 'neutral',
-    speed: 1.0, // Normal pace, technical precision
+    speed: 1.1, // Slightly faster, technical precision
   },
   frontend: {
     voiceId: 'female-shaonv', // Young female voice, energetic

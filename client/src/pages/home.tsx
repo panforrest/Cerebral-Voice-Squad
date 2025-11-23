@@ -334,10 +334,14 @@ export default function Home() {
 
       // Play architect audio if available (await to prevent overlap)
       if (architectData.audioData) {
+        setPlayingAgent('architect');
         await playAudio(
           architectData.audioData,
           () => setIsAudioPlaying(true),
-          () => setIsAudioPlaying(false)
+          () => {
+            setIsAudioPlaying(false);
+            setPlayingAgent(null);
+          }
         );
       }
 
