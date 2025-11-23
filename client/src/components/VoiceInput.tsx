@@ -1,6 +1,7 @@
 import { Mic, Square, AlertCircle } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
 
 interface VoiceInputProps {
   onTranscript: (text: string) => void;
@@ -22,20 +23,15 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
   const recognitionRef = useRef<any>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const silenceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const fullTranscriptRef = useRef<string>("");
   const { toast } = useToast();
 
   useEffect(() => {
     // Check for secure context (HTTPS or localhost)
     if (!window.isSecureContext) {
+      console.log("Not secure context");
       setIsSupported(false);
       setErrorMessage("Voice input requires HTTPS or localhost");
-      toast({
-        title: "Secure Connection Required",
-        description: "Voice recognition requires a secure connection (HTTPS or localhost).",
-        variant: "destructive",
-      });
       return;
     }
 
@@ -43,82 +39,59 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     
     if (!SpeechRecognition) {
+      console.log("No SpeechRecognition support");
       setIsSupported(false);
       setErrorMessage("Browser not supported");
-      toast({
-        title: "Not Supported",
-        description: "Voice recognition is not supported in your browser. Please use Chrome, Edge, or Safari.",
-        variant: "destructive",
-      });
       return;
     }
+
+    console.log("Speech Recognition supported!");
 
     // Initialize speech recognition
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = 'en-US';
-    recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
+      console.log("Recognition started");
       setIsListening(true);
       setInterimTranscript("");
       fullTranscriptRef.current = "";
     };
 
     recognition.onresult = (event: any) => {
-      let interimText = '';
-      let finalText = '';
-
-      // Collect all results
+      console.log("Recognition result event:", event.results.length);
+      
+      let allText = '';
+      
+      // Get all final and interim results
       for (let i = 0; i < event.results.length; i++) {
         const transcript = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          finalText += transcript + ' ';
-        } else {
-          interimText += transcript;
-        }
+        allText += transcript + ' ';
       }
 
-      // Update accumulated final transcript
-      if (finalText) {
-        fullTranscriptRef.current += finalText;
-      }
-
-      // Show current interim text
-      if (interimText) {
-        setInterimTranscript(fullTranscriptRef.current + interimText);
-      } else if (fullTranscriptRef.current) {
-        setInterimTranscript(fullTranscriptRef.current.trim());
-      }
-
-      // Clear existing silence timeout
-      if (silenceTimeoutRef.current) {
-        clearTimeout(silenceTimeoutRef.current);
-      }
-
-      // Set new silence timeout - auto-stop after 2 seconds of silence
-      silenceTimeoutRef.current = setTimeout(() => {
-        if (recognitionRef.current && fullTranscriptRef.current.trim()) {
-          recognitionRef.current.stop();
-        }
-      }, 2000);
+      const trimmedText = allText.trim();
+      console.log("Current transcript:", trimmedText);
+      
+      // Update display
+      setInterimTranscript(trimmedText);
+      
+      // Store in ref
+      fullTranscriptRef.current = trimmedText;
     };
 
     recognition.onerror = (event: any) => {
-      // Clear timeouts
+      console.log("Recognition error:", event.error);
+      
+      // Clear timeout
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
         timeoutRef.current = null;
       }
-      if (silenceTimeoutRef.current) {
-        clearTimeout(silenceTimeoutRef.current);
-        silenceTimeoutRef.current = null;
-      }
       
       setIsListening(false);
       setInterimTranscript("");
-      fullTranscriptRef.current = "";
       
       // Cleanup media stream on error
       if (mediaStreamRef.current) {
@@ -126,7 +99,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         mediaStreamRef.current = null;
       }
       
-      // Ignore 'no-speech' and 'aborted' errors as they're expected
+      // Ignore 'no-speech' and 'aborted' errors
       if (event.error === 'no-speech' || event.error === 'aborted') {
         return;
       }
@@ -155,14 +128,13 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     };
 
     recognition.onend = () => {
-      // Clear timeouts
+      console.log("Recognition ended");
+      console.log("Final transcript:", fullTranscriptRef.current);
+      
+      // Clear timeout
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
         timeoutRef.current = null;
-      }
-      if (silenceTimeoutRef.current) {
-        clearTimeout(silenceTimeoutRef.current);
-        silenceTimeoutRef.current = null;
       }
       
       setIsListening(false);
@@ -170,6 +142,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       // Send the accumulated transcript if we have one
       const finalTranscript = fullTranscriptRef.current.trim();
       if (finalTranscript) {
+        console.log("Sending transcript to parent:", finalTranscript);
         setInterimTranscript("");
         fullTranscriptRef.current = "";
         
@@ -181,6 +154,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         
         onTranscript(finalTranscript);
       } else {
+        console.log("No transcript to send");
         setInterimTranscript("");
         fullTranscriptRef.current = "";
         
@@ -198,9 +172,6 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
-      if (silenceTimeoutRef.current) {
-        clearTimeout(silenceTimeoutRef.current);
-      }
       if (recognitionRef.current) {
         recognitionRef.current.stop();
       }
@@ -210,70 +181,61 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     };
   }, [onTranscript, toast]);
 
-  const handleVoiceInput = async () => {
-    if (isProcessing) return;
-    
-    if (!isSupported) {
+  const handleStart = async () => {
+    if (isProcessing || !isSupported) return;
+
+    try {
+      console.log("Requesting microphone access...");
+      // Request microphone permission first
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      console.log("Microphone access granted");
+      
+      // Reset transcript
+      fullTranscriptRef.current = "";
+      
+      // Start speech recognition
+      console.log("Starting recognition...");
+      recognitionRef.current?.start();
+      
+      // Auto-stop after 30 seconds max
+      timeoutRef.current = setTimeout(() => {
+        console.log("30 second timeout - stopping");
+        if (recognitionRef.current) {
+          recognitionRef.current.stop();
+        }
+      }, 30000);
+    } catch (error: any) {
+      console.error('Error accessing microphone:', error);
+      
+      let errorMsg = "Failed to access microphone.";
+      if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+        errorMsg = "Microphone permission denied. Please allow microphone access and try again.";
+      } else if (error.name === 'NotFoundError') {
+        errorMsg = "No microphone found. Please connect a microphone and try again.";
+      }
+      
       toast({
-        title: "Not Supported",
-        description: errorMessage || "Voice recognition is not available.",
+        title: "Microphone Error",
+        description: errorMsg,
         variant: "destructive",
       });
-      return;
     }
+  };
 
-    if (!isListening) {
-      try {
-        // Request microphone permission first
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaStreamRef.current = stream;
-        
-        // Reset transcript
-        fullTranscriptRef.current = "";
-        
-        // Start speech recognition after permission is granted
-        recognitionRef.current?.start();
-        
-        // Auto-stop after 30 seconds max
-        timeoutRef.current = setTimeout(() => {
-          if (recognitionRef.current) {
-            recognitionRef.current.stop();
-          }
-        }, 30000);
-      } catch (error: any) {
-        console.error('Error accessing microphone:', error);
-        
-        let errorMsg = "Failed to access microphone.";
-        if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
-          errorMsg = "Microphone permission denied. Please allow microphone access and try again.";
-        } else if (error.name === 'NotFoundError') {
-          errorMsg = "No microphone found. Please connect a microphone and try again.";
-        }
-        
-        toast({
-          title: "Microphone Error",
-          description: errorMsg,
-          variant: "destructive",
-        });
-      }
-    } else {
-      // User manually stopped - send what we have
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
-      if (silenceTimeoutRef.current) {
-        clearTimeout(silenceTimeoutRef.current);
-        silenceTimeoutRef.current = null;
-      }
-      recognitionRef.current?.stop();
+  const handleStop = () => {
+    console.log("User stopped recording");
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
     }
+    recognitionRef.current?.stop();
   };
 
   return (
     <div className="flex flex-col items-center gap-4" data-testid="voice-input-container">
       <button
-        onClick={handleVoiceInput}
+        onClick={isListening ? handleStop : handleStart}
         disabled={isProcessing || !isSupported}
         className={`
           relative w-20 h-20 rounded-full flex items-center justify-center
@@ -306,12 +268,24 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
             {errorMessage}
           </p>
         ) : interimTranscript ? (
-          <p className="text-sm text-muted-foreground italic" data-testid="text-interim-transcript">
-            "{interimTranscript}"
-          </p>
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground italic" data-testid="text-interim-transcript">
+              "{interimTranscript}"
+            </p>
+            {isListening && (
+              <Button 
+                size="sm" 
+                variant="outline" 
+                onClick={handleStop}
+                data-testid="button-done"
+              >
+                Done Speaking
+              </Button>
+            )}
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground" data-testid="text-voice-status">
-            {isProcessing ? 'Processing...' : isListening ? 'Speak now... (auto-stops after 2 sec pause)' : 'Click microphone and start speaking'}
+            {isProcessing ? 'Processing...' : isListening ? 'Speak now...' : 'Click microphone and start speaking'}
           </p>
         )}
       </div>
