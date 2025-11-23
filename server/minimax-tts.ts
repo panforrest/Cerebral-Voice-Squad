@@ -59,21 +59,18 @@ export async function generateSpeech(options: MinimaxTTSOptions): Promise<Buffer
     console.log(`[Minimax TTS] Generating speech: ${text.substring(0, 50)}...`);
     console.log(`[Minimax TTS] Model: ${model}, Voice: ${voiceConfig.voiceId || 'male-qn-qingse'}`);
 
-    // Minimax API - use minimal required parameters to avoid error 2013
+    // Start with ABSOLUTE minimum - only 3 required parameters
     const requestBody: any = {
       text,
       model,
       voice_id: voiceConfig.voiceId || 'male-qn-qingse',
-      // Optional parameters - only include if we want to customize
-      speed: voiceConfig.speed || 1.0,
-      pitch: 0,
-      audio_sample_rate: 32000,
-      bitrate: 128000,
-      format: 'mp3',
     };
 
     // Add GroupId as query parameter (REQUIRED by Minimax API)
     const urlWithGroupId = `${MINIMAX_BASE_URL}?GroupId=${MINIMAX_GROUP_ID}`;
+
+    console.log('[Minimax TTS] Request URL:', urlWithGroupId);
+    console.log('[Minimax TTS] Request body:', JSON.stringify(requestBody, null, 2));
 
     const response = await fetch(urlWithGroupId, {
       method: 'POST',
