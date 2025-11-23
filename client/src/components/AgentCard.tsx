@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Play, Pause, Check, Loader2, LucideIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -58,10 +59,10 @@ export default function AgentCard({
 
   return (
     <Card 
-      className={`transition-all duration-300 ${status === 'speaking' ? 'ring-2 ring-primary' : ''}`}
+      className={`h-80 flex flex-col transition-all duration-300 ${status === 'speaking' ? 'ring-2 ring-primary' : ''}`}
       data-testid={`card-agent-${agentType}`}
     >
-      <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-3">
+      <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-3 shrink-0">
         <div className="flex items-center gap-3">
           <div className={`w-12 h-12 rounded-lg bg-muted flex items-center justify-center ${agentColors[agentType]}`}>
             <Icon className="w-6 h-6" />
@@ -75,15 +76,15 @@ export default function AgentCard({
       </CardHeader>
       
       {message && (
-        <CardContent className="space-y-3">
-          <div className="rounded-lg bg-muted p-4">
-            <p className="text-sm leading-relaxed" data-testid={`text-agent-message-${agentType}`}>
+        <CardContent className="space-y-3 flex-1 flex flex-col min-h-0">
+          <ScrollArea className="flex-1 rounded-lg bg-muted p-4">
+            <p className="text-sm leading-relaxed pr-4" data-testid={`text-agent-message-${agentType}`}>
               {message}
             </p>
-          </div>
+          </ScrollArea>
           
           {audioUrl && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <Button 
                 size="icon" 
                 variant="ghost"
