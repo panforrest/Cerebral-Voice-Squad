@@ -5,10 +5,13 @@ import AgentCard, { type AgentStatus } from "@/components/AgentCard";
 import CodeDisplay from "@/components/CodeDisplay";
 import ConversationHistory from "@/components/ConversationHistory";
 import ResearchSources from "@/components/ResearchSources";
-import { Compass, Database, Palette, Shield, ChevronLeft, ChevronRight, Code2, Download } from "lucide-react";
+import { Compass, Database, Palette, Shield, ChevronLeft, ChevronRight, Code2, Download, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
 
 interface AgentState {
   status: AgentStatus;
@@ -72,6 +75,15 @@ export default function Home() {
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
   const [demoMode, setDemoMode] = useState(false);
   const [researchData, setResearchData] = useState<ResearchData | null>(null);
+  const [applyResearchToNext, setApplyResearchToNext] = useState(false);
+  
+  // Reset toggle when research is cleared (ensures fresh state)
+  const handleToggleChange = (enabled: boolean) => {
+    setApplyResearchToNext(enabled);
+    if (!enabled) {
+      console.log('User disabled "Apply Research" toggle');
+    }
+  };
 
   // Agent states
   const [agentStates, setAgentStates] = useState<Record<string, AgentState>>({
@@ -145,9 +157,17 @@ export default function Home() {
     
     const context: { role: string; message: string }[] = [];
     
-    // Include previous research data in context if available (for Step 3 of workflow)
-    // This allows agents to reference research when implementing based on findings
-    let previousResearch: ResearchData | null = researchData;
+    // Explicit UI toggle approach - no regex guessing!
+    // If user clicked "Apply Research" toggle, pass research context to agents
+    // This is 100% reliable with zero false positives
+    const isFollowUpImplementation = Boolean(applyResearchToNext && researchData !== null);
+    let previousResearch: ResearchData | null = isFollowUpImplementation ? researchData : null;
+    
+    if (isFollowUpImplementation) {
+      console.log('✅ User enabled "Apply Research" - passing research context to agents');
+    } else if (researchData) {
+      console.log('ℹ️ Research exists but "Apply Research" not enabled - starting fresh conversation');
+    }
 
     try {
       // Architect Agent
@@ -368,6 +388,20 @@ export default function Home() {
       };
       setConversations(prev => [newConversation, ...prev]);
       setActiveConversation(newConversation.id);
+      
+      // Clear research data and toggle after follow-up implementation (Step 3) completes
+      // This prevents stale research from contaminating future unrelated requests
+      if (isFollowUpImplementation) {
+        console.log('Clearing research data and toggle after follow-up implementation');
+        setResearchData(null);
+        setApplyResearchToNext(false);
+      }
+      
+      // If user made a fresh request while toggle was on (didn't use research), clear toggle
+      if (!isFollowUpImplementation && applyResearchToNext) {
+        console.log('Clearing "Apply Research" toggle - user started new conversation without using research');
+        setApplyResearchToNext(false);
+      }
 
     } catch (error) {
       console.error('Error during agent discussion:', error);
@@ -387,6 +421,12 @@ export default function Home() {
         frontend: { status: 'idle', message: '' },
         qa: { status: 'idle', message: 'Error: Failed to connect to AI agents. Please try again.' },
       });
+      
+      // Clear toggle on error to prevent stale research on retry
+      if (applyResearchToNext) {
+        console.log('Clearing "Apply Research" toggle due to error');
+        setApplyResearchToNext(false);
+      }
     } finally {
       setIsProcessing(false);
     }
@@ -491,7 +531,37 @@ export default function Home() {
 
               {/* Research Sources */}
               {researchData && (
-                <ResearchSources data={researchData} />
+                <div className="space-y-3">
+                  <ResearchSources data={researchData} />
+                  
+                  {/* Apply Research Toggle */}
+                  <Card className="border-primary/50 bg-primary/5" data-testid="card-apply-research-toggle">
+                    <CardContent className="py-3 px-4">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                          <Lightbulb className="w-5 h-5 text-primary" />
+                          <div className="flex-1">
+                            <Label 
+                              htmlFor="apply-research-toggle" 
+                              className="text-sm font-medium cursor-pointer"
+                            >
+                              Apply research to next request
+                            </Label>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              Enable to implement based on the research findings above
+                            </p>
+                          </div>
+                        </div>
+                        <Switch
+                          id="apply-research-toggle"
+                          checked={applyResearchToNext}
+                          onCheckedChange={handleToggleChange}
+                          data-testid="switch-apply-research"
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
               )}
 
               {/* Agent Cards */}
