@@ -93,29 +93,33 @@ export async function generateSpeech(options: MinimaxTTSOptions): Promise<Buffer
 
     const data = await response.json() as any;
 
-    // Minimax returns base64 encoded audio in the response
-    // Try different response formats
-    let audioBase64: string | null = null;
+    // Check for error response first
+    if (data.base_resp && data.base_resp.status_code !== 0) {
+      console.error('[Minimax TTS] API error:', data.base_resp.status_msg);
+      console.error('[Minimax TTS] Full error response:', JSON.stringify(data, null, 2));
+      return null;
+    }
+
+    // Minimax returns HEX encoded audio in data.audio field (not base64!)
+    let audioHex: string | null = null;
     
-    if (data.audio_file) {
-      audioBase64 = data.audio_file;
-    } else if (data.data && data.data.audio) {
-      audioBase64 = data.data.audio;
-    } else if (data.base_resp && data.base_resp.audio_file) {
-      // Handle base_resp format
-      audioBase64 = data.base_resp.audio_file;
+    if (data.data && data.data.audio) {
+      audioHex = data.data.audio;
+    } else if (data.audio) {
+      audioHex = data.audio;
     } else if (data.extra_info && data.extra_info.audio_file) {
-      // Another possible format
-      audioBase64 = data.extra_info.audio_file;
+      audioHex = data.extra_info.audio_file;
     }
     
-    if (audioBase64) {
-      const audioBuffer = Buffer.from(audioBase64, 'base64');
-      console.log(`[Minimax TTS] Generated ${audioBuffer.length} bytes of audio`);
+    if (audioHex) {
+      // Minimax returns HEX, not base64 - convert from hex to buffer
+      const audioBuffer = Buffer.from(audioHex, 'hex');
+      console.log(`[Minimax TTS] Generated ${audioBuffer.length} bytes of audio from hex`);
       return audioBuffer;
     } else {
-      console.error('[Minimax TTS] Unexpected response format:', Object.keys(data));
-      console.error('[Minimax TTS] Full response:', JSON.stringify(data, null, 2).substring(0, 500));
+      console.error('[Minimax TTS] No audio data in response');
+      console.error('[Minimax TTS] Response keys:', Object.keys(data));
+      console.error('[Minimax TTS] Full response:', JSON.stringify(data, null, 2).substring(0, 1000));
       return null;
     }
   } catch (error: any) {
