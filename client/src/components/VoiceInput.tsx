@@ -1,7 +1,8 @@
-import { Mic, Square, AlertCircle } from "lucide-react";
+import { Mic, Square, AlertCircle, Volume2 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface VoiceInputProps {
   onTranscript: (text: string) => void;
@@ -20,12 +21,17 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
   const [interimTranscript, setInterimTranscript] = useState("");
   const [isSupported, setIsSupported] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
+  const [audioLevel, setAudioLevel] = useState(0);
+  const [showMicTest, setShowMicTest] = useState(false);
   const recognitionRef = useRef<any>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const fullTranscriptRef = useRef<string>("");
   const isStoppedByUserRef = useRef<boolean>(false);
   const restartCountRef = useRef<number>(0);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -65,7 +71,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     };
 
     recognition.onresult = (event: any) => {
-      console.log("Recognition result event:", event.results.length);
+      console.log("🎉 GOT SPEECH! Recognition result event:", event.results.length);
       
       // Reset restart counter - we got speech!
       restartCountRef.current = 0;
@@ -118,10 +124,11 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
           }, 500);
           return;
         } else {
-          console.log("Max restart attempts reached");
+          console.log("Max restart attempts reached - microphone may not be working");
           toast({
             title: "No Speech Detected",
-            description: "Please speak clearly into your microphone after clicking the button.",
+            description: "Your microphone may not be working properly. Try the Mic Test below.",
+            variant: "destructive",
           });
         }
       }
@@ -232,8 +239,53 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach(track => track.stop());
       }
+      if (audioContextRef.current) {
+        audioContextRef.current.close();
+      }
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
     };
   }, [onTranscript, toast]);
+
+  const startAudioLevelMonitoring = (stream: MediaStream) => {
+    try {
+      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const analyser = audioContext.createAnalyser();
+      const microphone = audioContext.createMediaStreamSource(stream);
+      
+      analyser.fftSize = 256;
+      microphone.connect(analyser);
+      
+      audioContextRef.current = audioContext;
+      analyserRef.current = analyser;
+      
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+      
+      const updateLevel = () => {
+        analyser.getByteFrequencyData(dataArray);
+        const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
+        setAudioLevel(Math.min(100, average));
+        animationFrameRef.current = requestAnimationFrame(updateLevel);
+      };
+      
+      updateLevel();
+    } catch (error) {
+      console.error("Error setting up audio monitoring:", error);
+    }
+  };
+
+  const stopAudioLevelMonitoring = () => {
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+    if (audioContextRef.current) {
+      audioContextRef.current.close();
+      audioContextRef.current = null;
+    }
+    setAudioLevel(0);
+  };
 
   const handleStart = async () => {
     if (isProcessing || !isSupported) return;
@@ -244,6 +296,9 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
       console.log("Microphone access granted");
+      
+      // Start audio level monitoring
+      startAudioLevelMonitoring(stream);
       
       // Reset state
       fullTranscriptRef.current = "";
@@ -261,6 +316,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         if (recognitionRef.current) {
           recognitionRef.current.stop();
         }
+        stopAudioLevelMonitoring();
       }, 30000);
     } catch (error: any) {
       console.error('Error accessing microphone:', error);
@@ -289,19 +345,52 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       timeoutRef.current = null;
     }
     recognitionRef.current?.stop();
+    stopAudioLevelMonitoring();
+  };
+
+  const handleMicTest = async () => {
+    if (showMicTest) {
+      // Stop test
+      setShowMicTest(false);
+      stopAudioLevelMonitoring();
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach(track => track.stop());
+        mediaStreamRef.current = null;
+      }
+    } else {
+      // Start test
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaStreamRef.current = stream;
+        setShowMicTest(true);
+        startAudioLevelMonitoring(stream);
+        
+        toast({
+          title: "Mic Test Active",
+          description: "Speak into your microphone - you should see the meter move!",
+        });
+      } catch (error) {
+        console.error("Mic test error:", error);
+        toast({
+          title: "Microphone Error",
+          description: "Could not access microphone for testing.",
+          variant: "destructive",
+        });
+      }
+    }
   };
 
   return (
-    <div className="flex flex-col items-center gap-4" data-testid="voice-input-container">
+    <div className="flex flex-col items-center gap-4 w-full max-w-md" data-testid="voice-input-container">
       <button
         onClick={isListening ? handleStop : handleStart}
-        disabled={isProcessing || !isSupported}
+        disabled={isProcessing || !isSupported || showMicTest}
         className={`
           relative w-20 h-20 rounded-full flex items-center justify-center
           transition-all duration-300
           ${isListening 
             ? 'bg-destructive text-destructive-foreground shadow-lg shadow-destructive/30 animate-pulse scale-105' 
-            : isProcessing || !isSupported
+            : isProcessing || !isSupported || showMicTest
             ? 'bg-muted text-muted-foreground cursor-not-allowed'
             : 'bg-primary text-primary-foreground hover-elevate active-elevate-2 shadow-md'
           }
@@ -321,7 +410,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         )}
       </button>
       
-      <div className="text-center min-h-[3rem] max-w-md px-4">
+      <div className="text-center min-h-[3rem] w-full px-4">
         {!isSupported ? (
           <p className="text-sm text-destructive" data-testid="text-voice-status">
             {errorMessage}
@@ -348,6 +437,63 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
           </p>
         )}
       </div>
+
+      {/* Audio Level Meter */}
+      {(isListening || showMicTest) && (
+        <div className="w-full px-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Audio Level</span>
+              <span>{Math.round(audioLevel)}%</span>
+            </div>
+            <div className="h-2 bg-muted rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-primary transition-all duration-100"
+                style={{ width: `${audioLevel}%` }}
+              />
+            </div>
+            {audioLevel < 5 && (isListening || showMicTest) && (
+              <p className="text-xs text-destructive">
+                ⚠️ No audio detected! Check your microphone settings.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Mic Test Button */}
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={handleMicTest}
+        disabled={isListening || isProcessing || !isSupported}
+        className="gap-2"
+        data-testid="button-mic-test"
+      >
+        <Volume2 className="w-4 h-4" />
+        {showMicTest ? 'Stop Mic Test' : 'Test Microphone'}
+      </Button>
+
+      {showMicTest && (
+        <Card className="w-full">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">Microphone Test</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Speak into your microphone. The meter should move if it's working.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              If you don't see movement:
+            </p>
+            <ul className="text-xs text-muted-foreground list-disc list-inside space-y-1">
+              <li>Check if the correct microphone is selected in your browser</li>
+              <li>Increase your microphone volume in system settings</li>
+              <li>Make sure your microphone isn't muted</li>
+            </ul>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
