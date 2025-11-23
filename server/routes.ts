@@ -139,17 +139,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const message = response.text || "I apologize, but I couldn't generate a response.";
       console.log(`[${agentRole}] Extracted text length: ${message.length} chars`);
 
-      // Include warning if prompt was too large
-      const warning = promptTokens > maxModelTokens * 0.7 
-        ? `Note: Your request is complex and may produce truncated responses. Consider breaking it into smaller requests.`
-        : undefined;
+      // Check if response was truncated
+      const finishReason = response.candidates?.[0]?.finishReason;
+      const wasTruncated = finishReason === 'MAX_TOKENS';
+      
+      // Include warning if truncated or prompt was too large
+      let warning: string | undefined;
+      if (wasTruncated) {
+        warning = `The ${agentRole} agent's response was truncated due to length limits. The analysis may be incomplete. Consider simplifying your request.`;
+        console.warn(`[${agentRole}] TRUNCATED: finishReason=${finishReason}`);
+      } else if (promptTokens > maxModelTokens * 0.7) {
+        warning = `Your request is complex and approaching token limits. Responses may be truncated. Consider breaking it into smaller requests.`;
+      }
 
       res.json({ 
         message: message.trim(),
         warning,
+        truncated: wasTruncated,
         tokenInfo: {
           promptTokens,
-          allocatedOutputTokens: safeOutputTokens
+          allocatedOutputTokens: safeOutputTokens,
+          finishReason
         }
       });
     } catch (error: any) {

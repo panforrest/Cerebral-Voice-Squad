@@ -4,7 +4,7 @@ import VoiceInput from "@/components/VoiceInput";
 import AgentCard, { type AgentStatus } from "@/components/AgentCard";
 import CodeDisplay from "@/components/CodeDisplay";
 import ConversationHistory from "@/components/ConversationHistory";
-import { Compass, Database, Palette, Shield, ChevronLeft, ChevronRight, Code2 } from "lucide-react";
+import { Compass, Database, Palette, Shield, ChevronLeft, ChevronRight, Code2, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
@@ -19,6 +19,7 @@ interface Conversation {
   timestamp: Date;
   command: string;
   status: 'completed' | 'in-progress' | 'failed';
+  agentStates?: Record<string, AgentState>;
 }
 
 // Extract code blocks from agent responses
@@ -61,6 +62,63 @@ export default function Home() {
     frontend: { status: 'idle', message: '' },
     qa: { status: 'idle', message: '' },
   });
+
+  const handleSelectConversation = (conversationId: string) => {
+    const conversation = conversations.find(c => c.id === conversationId);
+    if (!conversation || !conversation.agentStates) return;
+    
+    // Load the previous conversation's data
+    setActiveConversation(conversationId);
+    setTranscript(conversation.command);
+    setAgentStates(conversation.agentStates);
+    
+    toast({
+      title: "Conversation Loaded",
+      description: "Viewing previous discussion",
+    });
+  };
+
+  const handleDownloadAllCode = () => {
+    const codeBlocks = extractCodeFromResponses(agentStates);
+    
+    if (codeBlocks.length === 0) {
+      toast({
+        title: "No Code Found",
+        description: "No code blocks were generated in this conversation.",
+        variant: "default",
+      });
+      return;
+    }
+
+    // Create a combined text file with all code blocks
+    let combinedContent = `# Generated Code - ${new Date().toLocaleString()}\n`;
+    combinedContent += `# Command: ${transcript}\n\n`;
+    combinedContent += `${'='.repeat(80)}\n\n`;
+
+    codeBlocks.forEach((block, index) => {
+      combinedContent += `File: ${block.filename}\n`;
+      combinedContent += `Language: ${block.language}\n`;
+      combinedContent += `${'-'.repeat(80)}\n\n`;
+      combinedContent += block.code;
+      combinedContent += `\n\n${'='.repeat(80)}\n\n`;
+    });
+
+    // Download as a single file
+    const blob = new Blob([combinedContent], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `generated-code-${Date.now()}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    toast({
+      title: "Code Downloaded",
+      description: `Downloaded ${codeBlocks.length} code block${codeBlocks.length > 1 ? 's' : ''} as a single file.`,
+    });
+  };
 
   const handleTranscript = async (text: string) => {
     setTranscript(text);
@@ -247,12 +305,30 @@ export default function Home() {
         qa: { ...prev.qa, status: 'complete' }
       }));
 
-      // Save conversation to history
+      // Save conversation to history with agent states (use actual response data, not React state)
       const newConversation: Conversation = {
         id: Date.now().toString(),
         timestamp: new Date(),
         command: text,
-        status: 'completed'
+        status: 'completed',
+        agentStates: {
+          architect: { 
+            status: 'complete', 
+            message: architectData.message || "Error generating response"
+          },
+          backend: { 
+            status: 'complete', 
+            message: backendData.message || "Error generating response"
+          },
+          frontend: { 
+            status: 'complete', 
+            message: frontendData.message || "Error generating response"
+          },
+          qa: { 
+            status: 'complete', 
+            message: qaData.message || "Error generating response"
+          }
+        }
       };
       setConversations(prev => [newConversation, ...prev]);
       setActiveConversation(newConversation.id);
@@ -307,7 +383,7 @@ export default function Home() {
               <ConversationHistory 
                 conversations={conversations}
                 activeId={activeConversation || ''}
-                onSelectConversation={setActiveConversation}
+                onSelectConversation={handleSelectConversation}
               />
             </ScrollArea>
           </div>
@@ -441,16 +517,27 @@ export default function Home() {
         {/* Code Preview Sidebar */}
         <div className={`border-l transition-all duration-300 ${showCode && transcript ? 'w-96' : 'w-0'} overflow-hidden`}>
           <div className="h-full flex flex-col">
-            <div className="p-4 border-b flex items-center justify-between">
+            <div className="p-4 border-b flex items-center justify-between gap-2">
               <h2 className="font-semibold">Code Preview</h2>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setShowCode(false)}
-                data-testid="button-hide-code"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </Button>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleDownloadAllCode}
+                  data-testid="button-download-code"
+                  title="Download all code"
+                >
+                  <Download className="w-4 h-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setShowCode(false)}
+                  data-testid="button-hide-code"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
             <ScrollArea className="flex-1 p-4">
               {agentStates.qa.status === 'complete' && (() => {
