@@ -42,9 +42,29 @@ interface Conversation {
   researchData?: ResearchData | null;
 }
 
+// Global audio control - allows stopping audio playback
+let currentAudio: HTMLAudioElement | null = null;
+let currentAudioUrl: string | null = null;
+
+// Stop any currently playing audio
+function stopCurrentAudio() {
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
+  if (currentAudioUrl) {
+    URL.revokeObjectURL(currentAudioUrl);
+    currentAudioUrl = null;
+  }
+}
+
 // Play audio from base64 data with robust error handling
-function playAudio(base64Audio: string): Promise<void> {
+function playAudio(base64Audio: string, onStart?: () => void, onEnd?: () => void): Promise<void> {
   return new Promise((resolve) => {
+    // Stop any currently playing audio
+    stopCurrentAudio();
+    
     let url: string | null = null;
     
     try {
@@ -56,15 +76,22 @@ function playAudio(base64Audio: string): Promise<void> {
       }
       const blob = new Blob([bytes], { type: 'audio/mp3' });
       url = URL.createObjectURL(blob);
+      currentAudioUrl = url;
       
       // Create and play audio element
       const audio = new Audio(url);
+      currentAudio = audio;
+      
+      if (onStart) onStart();
       
       const cleanup = () => {
         if (url) {
           URL.revokeObjectURL(url);
           url = null;
         }
+        currentAudio = null;
+        currentAudioUrl = null;
+        if (onEnd) onEnd();
       };
       
       audio.onended = () => {
@@ -89,6 +116,7 @@ function playAudio(base64Audio: string): Promise<void> {
       if (url) {
         URL.revokeObjectURL(url);
       }
+      if (onEnd) onEnd();
       resolve(); // Don't reject - allow flow to continue
     }
   });
@@ -123,6 +151,7 @@ export default function Home() {
   const [transcript, setTranscript] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [showHistory, setShowHistory] = useState(true);
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
   const [showCode, setShowCode] = useState(true);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
@@ -282,7 +311,11 @@ export default function Home() {
 
       // Play architect audio if available (await to prevent overlap)
       if (architectData.audioData) {
-        await playAudio(architectData.audioData);
+        await playAudio(
+          architectData.audioData,
+          () => setIsAudioPlaying(true),
+          () => setIsAudioPlaying(false)
+        );
       }
 
       // Mark architect complete after audio playback
@@ -368,7 +401,11 @@ export default function Home() {
 
       // Play backend audio and mark complete
       if (backendData.audioData) {
-        await playAudio(backendData.audioData);
+        await playAudio(
+          backendData.audioData,
+          () => setIsAudioPlaying(true),
+          () => setIsAudioPlaying(false)
+        );
       }
       setAgentStates(prev => ({
         ...prev,
@@ -377,7 +414,11 @@ export default function Home() {
 
       // Play frontend audio and mark complete
       if (frontendData.audioData) {
-        await playAudio(frontendData.audioData);
+        await playAudio(
+          frontendData.audioData,
+          () => setIsAudioPlaying(true),
+          () => setIsAudioPlaying(false)
+        );
       }
       setAgentStates(prev => ({
         ...prev,
@@ -424,7 +465,11 @@ export default function Home() {
 
       // Play QA audio if available and mark complete
       if (qaData.audioData) {
-        await playAudio(qaData.audioData);
+        await playAudio(
+          qaData.audioData,
+          () => setIsAudioPlaying(true),
+          () => setIsAudioPlaying(false)
+        );
       }
       setAgentStates(prev => ({
         ...prev,
@@ -587,10 +632,26 @@ export default function Home() {
                     <h2 className="text-4xl font-bold">Start with Your Voice</h2>
                     <p className="text-muted-foreground">Speak your coding request and let our AI agents collaborate</p>
                   </div>
-                  <VoiceInput 
-                    onTranscript={handleTranscript}
-                    isProcessing={isProcessing}
-                  />
+                  <div className="flex flex-col items-center gap-3">
+                    <VoiceInput 
+                      onTranscript={handleTranscript}
+                      isProcessing={isProcessing}
+                    />
+                    {isAudioPlaying && (
+                      <Button
+                        variant="destructive"
+                        size="lg"
+                        onClick={() => {
+                          stopCurrentAudio();
+                          setIsAudioPlaying(false);
+                        }}
+                        data-testid="button-stop-audio"
+                        className="animate-pulse"
+                      >
+                        Stop Speaking
+                      </Button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -729,11 +790,25 @@ export default function Home() {
                       Want to research best practices or request modifications? Use your voice to continue.
                     </p>
                   </div>
-                  <div className="flex justify-center">
+                  <div className="flex flex-col items-center gap-3">
                     <VoiceInput 
                       onTranscript={handleTranscript}
                       isProcessing={isProcessing}
                     />
+                    {isAudioPlaying && (
+                      <Button
+                        variant="destructive"
+                        size="lg"
+                        onClick={() => {
+                          stopCurrentAudio();
+                          setIsAudioPlaying(false);
+                        }}
+                        data-testid="button-stop-audio-followup"
+                        className="animate-pulse"
+                      >
+                        Stop Speaking
+                      </Button>
+                    )}
                   </div>
                 </div>
               )}
