@@ -239,8 +239,10 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach(track => track.stop());
       }
-      if (audioContextRef.current) {
-        audioContextRef.current.close();
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        audioContextRef.current.close().catch((err) => {
+          console.log("AudioContext cleanup error (safe to ignore):", err);
+        });
       }
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
@@ -280,8 +282,10 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
     }
-    if (audioContextRef.current) {
-      audioContextRef.current.close();
+    if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+      audioContextRef.current.close().catch((err) => {
+        console.log("AudioContext close error (safe to ignore):", err);
+      });
       audioContextRef.current = null;
     }
     setAudioLevel(0);

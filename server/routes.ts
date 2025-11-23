@@ -148,9 +148,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const model = demoMode ? "gemini-2.5-flash" : "gemini-3-pro-preview";
       const promptTokens = estimateTokenCount(fullPrompt);
       const maxModelTokens = demoMode ? 8192 : 1000000; // Flash: 8K, Pro: 1M context
-      // CRITICAL: In demo mode, limit output to ~500 tokens (300 words) for speed
-      const maxOutputTokens = demoMode ? 500 : 8192;
-      const safeOutputTokens = Math.min(maxOutputTokens, Math.max(demoMode ? 500 : 2000, maxOutputTokens - Math.min(promptTokens, 10000)));
+      // CRITICAL: In demo mode, limit output to ~1500 tokens (900 words) for speed
+      const maxOutputTokens = demoMode ? 1500 : 8192;
+      const safeOutputTokens = Math.min(maxOutputTokens, Math.max(demoMode ? 1500 : 2000, maxOutputTokens - Math.min(promptTokens, 10000)));
       
       console.log(`[${agentRole}] Mode: ${demoMode ? 'DEMO (Fast)' : 'PRODUCTION (High Quality)'}`);
       console.log(`[${agentRole}] Full prompt: ${fullPrompt.length} chars (~${promptTokens} tokens)`);
