@@ -16,6 +16,7 @@ import { Card, CardContent } from "@/components/ui/card";
 interface AgentState {
   status: AgentStatus;
   message: string;
+  audioData?: string; // Base64 encoded MP3 audio
 }
 
 interface SearchResult {
@@ -39,6 +40,45 @@ interface Conversation {
   status: 'completed' | 'in-progress' | 'failed';
   agentStates?: Record<string, AgentState>;
   researchData?: ResearchData | null;
+}
+
+// Play audio from base64 data
+function playAudio(base64Audio: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    try {
+      // Convert base64 to blob
+      const binaryString = atob(base64Audio);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: 'audio/mp3' });
+      const url = URL.createObjectURL(blob);
+      
+      // Create and play audio element
+      const audio = new Audio(url);
+      
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        resolve();
+      };
+      
+      audio.onerror = (error) => {
+        console.error('Audio playback error:', error);
+        URL.revokeObjectURL(url);
+        reject(error);
+      };
+      
+      audio.play().catch((error) => {
+        console.error('Audio play failed:', error);
+        URL.revokeObjectURL(url);
+        reject(error);
+      });
+    } catch (error) {
+      console.error('Audio processing error:', error);
+      reject(error);
+    }
+  });
 }
 
 // Extract code blocks from agent responses
@@ -220,11 +260,17 @@ export default function Home() {
         ...prev,
         architect: { 
           status: 'speaking', 
-          message: architectData.message || "Error generating response"
+          message: architectData.message || "Error generating response",
+          audioData: architectData.audioData
         },
         backend: { status: 'thinking', message: '' },
         frontend: { status: 'thinking', message: '' }
       }));
+
+      // Play architect audio if available
+      if (architectData.audioData) {
+        playAudio(architectData.audioData);
+      }
 
       // Mark architect complete after brief display (async, non-blocking)
       setTimeout(() => {
@@ -298,14 +344,24 @@ export default function Home() {
         ...prev,
         backend: { 
           status: 'speaking', 
-          message: backendData.message || "Error generating response"
+          message: backendData.message || "Error generating response",
+          audioData: backendData.audioData
         },
         frontend: { 
           status: 'speaking', 
-          message: frontendData.message || "Error generating response"
+          message: frontendData.message || "Error generating response",
+          audioData: frontendData.audioData
         },
         qa: { status: 'thinking', message: '' }
       }));
+
+      // Play backend and frontend audio sequentially
+      if (backendData.audioData) {
+        await playAudio(backendData.audioData);
+      }
+      if (frontendData.audioData) {
+        await playAudio(frontendData.audioData);
+      }
 
       // Mark both as complete after brief display (async, non-blocking)
       setTimeout(() => {
@@ -349,9 +405,15 @@ export default function Home() {
         ...prev,
         qa: { 
           status: 'speaking', 
-          message: qaData.message || "Error generating response"
+          message: qaData.message || "Error generating response",
+          audioData: qaData.audioData
         }
       }));
+
+      // Play QA audio if available
+      if (qaData.audioData) {
+        await playAudio(qaData.audioData);
+      }
 
       // Mark QA as complete
       await new Promise(resolve => setTimeout(resolve, 1000));

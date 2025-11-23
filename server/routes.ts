@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { GoogleGenAI } from "@google/genai";
 import { performResearch, shouldPerformResearch, type ResearchData } from "./brave-search";
+import { generateAgentSpeech } from "./minimax-tts";
 
 // Mock research data for testing when Brave Search API is unavailable
 const MOCK_BRAVE_SEARCH = process.env.MOCK_BRAVE_SEARCH === 'true';
@@ -277,11 +278,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         warning = `Your request is complex. Demo mode uses a faster model with smaller context. Switch to Production mode for better handling of complex requests.`;
       }
 
+      // Generate speech audio using Minimax TTS
+      let audioData: string | null = null;
+      try {
+        const audioBuffer = await generateAgentSpeech(agentRole, message);
+        if (audioBuffer) {
+          // Convert buffer to base64 for transmission
+          audioData = audioBuffer.toString('base64');
+          console.log(`[${agentRole}] Generated ${audioData.length} chars of base64 audio`);
+        }
+      } catch (ttsError: any) {
+        console.error(`[${agentRole}] TTS generation failed:`, ttsError.message);
+        // Continue without audio - don't break the response
+      }
+
       res.json({ 
         message: message.trim(),
         warning,
         truncated: wasTruncated,
         researchData,
+        audioData, // Base64 encoded MP3 audio
         tokenInfo: {
           promptTokens,
           allocatedOutputTokens: safeOutputTokens,
