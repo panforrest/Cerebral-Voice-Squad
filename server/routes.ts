@@ -96,26 +96,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      // Debug: Log response structure
-      console.log(`[${agentRole}] Response type:`, typeof response);
-      console.log(`[${agentRole}] Response keys:`, Object.keys(response || {}));
-      console.log(`[${agentRole}] Has .text property:`, 'text' in (response || {}));
-      
-      // Try multiple extraction methods
-      let message = "";
-      
-      if (response && typeof response.text === 'string') {
-        message = response.text;
-        console.log(`[${agentRole}] Extracted via response.text`);
-      } else if (response && typeof response === 'object') {
-        // Log the full structure for debugging
-        console.log(`[${agentRole}] Full response:`, JSON.stringify(response, null, 2).substring(0, 500));
-        message = "I apologize, but I couldn't generate a response.";
-      } else {
-        message = "I apologize, but I couldn't generate a response.";
+      // Debug: Check for safety blocks or truncation
+      console.log(`[${agentRole}] Candidates:`, response.candidates?.length);
+      if (response.candidates && response.candidates[0]) {
+        const candidate = response.candidates[0];
+        console.log(`[${agentRole}] Finish reason:`, candidate.finishReason);
+        console.log(`[${agentRole}] Safety ratings:`, candidate.safetyRatings);
+        console.log(`[${agentRole}] Content parts:`, candidate.content?.parts?.length);
+        
+        // Log each part
+        candidate.content?.parts?.forEach((part: any, idx: number) => {
+          console.log(`[${agentRole}] Part ${idx}:`, part.text?.substring(0, 100));
+        });
       }
       
-      console.log(`[${agentRole}] Final message length: ${message.length} chars`);
+      // Extract text
+      const message = response.text || "I apologize, but I couldn't generate a response.";
+      console.log(`[${agentRole}] Extracted text length: ${message.length} chars`);
 
       res.json({ message: message.trim() });
     } catch (error: any) {
