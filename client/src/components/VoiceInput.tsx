@@ -24,6 +24,8 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const fullTranscriptRef = useRef<string>("");
+  const isStoppedByUserRef = useRef<boolean>(false);
+  const restartCountRef = useRef<number>(0);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -56,12 +58,17 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     recognition.onstart = () => {
       console.log("Recognition started");
       setIsListening(true);
-      setInterimTranscript("");
-      fullTranscriptRef.current = "";
+      if (restartCountRef.current === 0) {
+        setInterimTranscript("");
+        fullTranscriptRef.current = "";
+      }
     };
 
     recognition.onresult = (event: any) => {
       console.log("Recognition result event:", event.results.length);
+      
+      // Reset restart counter - we got speech!
+      restartCountRef.current = 0;
       
       let allText = '';
       
@@ -84,7 +91,47 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     recognition.onerror = (event: any) => {
       console.log("Recognition error:", event.error);
       
-      // Clear timeout
+      // Handle 'no-speech' by auto-restarting (Chrome is impatient!)
+      if (event.error === 'no-speech') {
+        console.log("No speech detected, auto-restarting...");
+        
+        // Don't restart if user manually stopped
+        if (isStoppedByUserRef.current) {
+          console.log("User stopped manually, not restarting");
+          return;
+        }
+        
+        // Limit restarts to prevent infinite loop
+        if (restartCountRef.current < 3) {
+          restartCountRef.current++;
+          console.log(`Auto-restart attempt ${restartCountRef.current}/3`);
+          
+          // Restart after a brief delay
+          setTimeout(() => {
+            if (recognitionRef.current && !isStoppedByUserRef.current) {
+              try {
+                recognitionRef.current.start();
+              } catch (e) {
+                console.log("Could not restart:", e);
+              }
+            }
+          }, 500);
+          return;
+        } else {
+          console.log("Max restart attempts reached");
+          toast({
+            title: "No Speech Detected",
+            description: "Please speak clearly into your microphone after clicking the button.",
+          });
+        }
+      }
+      
+      // Ignore 'aborted' errors
+      if (event.error === 'aborted') {
+        return;
+      }
+      
+      // For other errors, clean up
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
         timeoutRef.current = null;
@@ -92,16 +139,12 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       
       setIsListening(false);
       setInterimTranscript("");
+      restartCountRef.current = 0;
       
       // Cleanup media stream on error
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach(track => track.stop());
         mediaStreamRef.current = null;
-      }
-      
-      // Ignore 'no-speech' and 'aborted' errors
-      if (event.error === 'no-speech' || event.error === 'aborted') {
-        return;
       }
       
       let errorMessage = "Voice recognition error";
@@ -130,6 +173,13 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     recognition.onend = () => {
       console.log("Recognition ended");
       console.log("Final transcript:", fullTranscriptRef.current);
+      console.log("Stopped by user:", isStoppedByUserRef.current);
+      
+      // If we're auto-restarting due to no-speech, don't process yet
+      if (restartCountRef.current > 0 && !isStoppedByUserRef.current) {
+        console.log("Auto-restart in progress, not processing yet");
+        return;
+      }
       
       // Clear timeout
       if (timeoutRef.current) {
@@ -138,6 +188,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       }
       
       setIsListening(false);
+      restartCountRef.current = 0;
       
       // Send the accumulated transcript if we have one
       const finalTranscript = fullTranscriptRef.current.trim();
@@ -164,6 +215,9 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
           mediaStreamRef.current = null;
         }
       }
+      
+      // Reset the flag
+      isStoppedByUserRef.current = false;
     };
 
     recognitionRef.current = recognition;
@@ -191,8 +245,10 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       mediaStreamRef.current = stream;
       console.log("Microphone access granted");
       
-      // Reset transcript
+      // Reset state
       fullTranscriptRef.current = "";
+      isStoppedByUserRef.current = false;
+      restartCountRef.current = 0;
       
       // Start speech recognition
       console.log("Starting recognition...");
@@ -201,6 +257,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       // Auto-stop after 30 seconds max
       timeoutRef.current = setTimeout(() => {
         console.log("30 second timeout - stopping");
+        isStoppedByUserRef.current = true;
         if (recognitionRef.current) {
           recognitionRef.current.stop();
         }
@@ -225,6 +282,8 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
 
   const handleStop = () => {
     console.log("User stopped recording");
+    isStoppedByUserRef.current = true;
+    restartCountRef.current = 0;
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
       timeoutRef.current = null;
@@ -285,7 +344,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
           </div>
         ) : (
           <p className="text-sm text-muted-foreground" data-testid="text-voice-status">
-            {isProcessing ? 'Processing...' : isListening ? 'Speak now...' : 'Click microphone and start speaking'}
+            {isProcessing ? 'Processing...' : isListening ? 'Listening... Start speaking now!' : 'Click microphone to start'}
           </p>
         )}
       </div>
