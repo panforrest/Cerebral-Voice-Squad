@@ -632,26 +632,10 @@ export default function Home() {
                     <h2 className="text-4xl font-bold">Start with Your Voice</h2>
                     <p className="text-muted-foreground">Speak your coding request and let our AI agents collaborate</p>
                   </div>
-                  <div className="flex flex-col items-center gap-3">
-                    <VoiceInput 
-                      onTranscript={handleTranscript}
-                      isProcessing={isProcessing}
-                    />
-                    {isAudioPlaying && (
-                      <Button
-                        variant="destructive"
-                        size="lg"
-                        onClick={() => {
-                          stopCurrentAudio();
-                          setIsAudioPlaying(false);
-                        }}
-                        data-testid="button-stop-audio"
-                        className="animate-pulse"
-                      >
-                        Stop Speaking
-                      </Button>
-                    )}
-                  </div>
+                  <VoiceInput 
+                    onTranscript={handleTranscript}
+                    isProcessing={isProcessing}
+                  />
                 </div>
               )}
 
@@ -790,25 +774,11 @@ export default function Home() {
                       Want to research best practices or request modifications? Use your voice to continue.
                     </p>
                   </div>
-                  <div className="flex flex-col items-center gap-3">
+                  <div className="flex justify-center">
                     <VoiceInput 
                       onTranscript={handleTranscript}
                       isProcessing={isProcessing}
                     />
-                    {isAudioPlaying && (
-                      <Button
-                        variant="destructive"
-                        size="lg"
-                        onClick={() => {
-                          stopCurrentAudio();
-                          setIsAudioPlaying(false);
-                        }}
-                        data-testid="button-stop-audio-followup"
-                        className="animate-pulse"
-                      >
-                        Stop Speaking
-                      </Button>
-                    )}
                   </div>
                 </div>
               )}
@@ -873,6 +843,24 @@ export default function Home() {
           </Button>
         )}
       </div>
+
+      {/* Floating Stop Speaking Button */}
+      {isAudioPlaying && (
+        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50">
+          <Button
+            variant="destructive"
+            size="lg"
+            onClick={() => {
+              stopCurrentAudio();
+              setIsAudioPlaying(false);
+            }}
+            data-testid="button-stop-audio"
+            className="animate-pulse shadow-2xl"
+          >
+            🔇 Stop Speaking
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

@@ -210,6 +210,8 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       // This prevents Chrome from auto-ending when you pause while speaking
       if (!isStoppedByUserRef.current && fullTranscriptRef.current.trim()) {
         console.log("⚡ Chrome auto-ended, but user is still speaking - restarting!");
+        // CRITICAL: Reset result index so new results are captured after restart
+        resultIndexRef.current = 0;
         try {
           recognitionRef.current?.start();
           return; // Don't process yet - keep listening!
