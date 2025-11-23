@@ -127,8 +127,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // BRAVE SEARCH INTEGRATION: Perform research for Architect agent if needed
       let researchData: ResearchData | null = null;
       if (agentRole === 'architect' && shouldPerformResearch(transcript)) {
-        console.log('[Brave Search] Research needed - triggering search for Architect');
-        researchData = await performResearch(transcript);
+        console.log('[Brave Search] Research keywords detected - triggering search for Architect');
+        try {
+          researchData = await performResearch(transcript);
+          if (researchData) {
+            console.log(`[Brave Search] Research completed successfully with ${researchData.results.length} results`);
+          } else {
+            console.log('[Brave Search] Research returned no data - continuing without research');
+          }
+        } catch (error: any) {
+          console.warn('[Brave Search] Research failed, continuing without research data:', error.message);
+        }
       }
 
       // Build context-aware prompt with summarization

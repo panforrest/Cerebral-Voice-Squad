@@ -28,6 +28,11 @@ function getBraveClient(): BraveSearch {
 
 export async function performResearch(query: string): Promise<ResearchData | null> {
   try {
+    if (!BRAVE_API_KEY) {
+      console.warn('[Brave Search] API key not configured - skipping research');
+      return null;
+    }
+
     const client = getBraveClient();
     
     console.log(`[Brave Search] Researching: "${query}"`);
@@ -56,7 +61,7 @@ export async function performResearch(query: string): Promise<ResearchData | nul
       .map((r, i) => `${i + 1}. ${r.title}\n   ${r.description}\n   Source: ${r.url}`)
       .join('\n\n');
 
-    console.log(`[Brave Search] Found ${results.length} results`);
+    console.log(`[Brave Search] Successfully found ${results.length} results`);
 
     return {
       query,
@@ -64,7 +69,8 @@ export async function performResearch(query: string): Promise<ResearchData | nul
       summary
     };
   } catch (error: any) {
-    console.error('[Brave Search] Error:', error.message);
+    console.warn('[Brave Search] Failed to perform research:', error.message || error);
+    console.warn('[Brave Search] Continuing without research data');
     return null;
   }
 }

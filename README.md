@@ -20,11 +20,13 @@ Cerebral-Voice Squad transforms your spoken ideas into detailed technical plans 
 
 - **Voice-First Interface** - Natural speech input using Web Speech API
 - **Real-time Agent Discussion** - Watch AI agents collaborate in real-time
+- **🔍 Brave Search Integration** - Architect agent automatically researches best practices and solutions (NEW!)
 - **Intelligent Context Management** - Smart summarization prevents token overflow
 - **Code Generation** - Automatically extracts and displays generated code snippets
-- **Conversation History** - Track all your project discussions with timestamps
+- **Conversation History** - Track all your project discussions with timestamps and research data
 - **Responsive Design** - Beautiful 3-column layout inspired by Linear
 - **Token Safeguards** - User warnings when requests approach AI model limits
+- **🎬 Demo Mode** - Faster responses using Gemini 2.5 Flash for hackathon demos (NEW!)
 
 ## 🚀 Tech Stack
 
@@ -39,11 +41,13 @@ Cerebral-Voice Squad transforms your spoken ideas into detailed technical plans 
 
 ### Backend
 - **Express** - Server framework
-- **Google Gemini AI** - Powered by Gemini 2.5 Flash via Replit AI Integrations
+- **Google Gemini AI** - Powered by Gemini 2.5 Flash (Demo Mode) or Gemini 3 Pro (Production) via Replit AI Integrations
+- **Brave Search API** - Real-time research capabilities for the Architect agent
 - **Vite** - Build tool and dev server
 
 ### Infrastructure
 - **Replit AI Integrations** - Gemini API access (no API key required, charges billed to Replit credits)
+- **Brave Search API** - Automated research for best practices and implementation guidance
 - **Web Speech API** - Voice recognition with auto-restart capability
 
 ## 📦 Installation
@@ -67,11 +71,16 @@ npm install
 ```
 
 3. Environment Variables:
+
+**Required (Gemini AI):**
 If using Replit, these are automatically configured:
 - `AI_INTEGRATIONS_GEMINI_BASE_URL` (auto-set by Replit)
 - `AI_INTEGRATIONS_GEMINI_API_KEY` (auto-set by Replit)
 
-If running locally, you'll need to set up your own Gemini API credentials.
+**Optional (Brave Search):**
+- `BRAVE_SEARCH_API_KEY` - For research capabilities (get yours at https://brave.com/search/api/)
+
+If running locally, you'll need to set up your own Gemini API credentials and optionally a Brave Search API key.
 
 4. Start the development server:
 ```bash
@@ -106,16 +115,33 @@ npm run dev
 ```
 User Voice Input
     ↓
-🧭 Architect Agent (designs architecture)
+🧭 Architect Agent 
+    ├─→ Detects research keywords ("best practice", "how to", etc.)
+    ├─→ Performs Brave Search (if applicable)
+    └─→ Designs architecture with research findings
     ↓
-💾 Backend Agent (specifies APIs & database)
+💾 Backend Agent (specifies APIs & database) - Parallel with Frontend
     ↓
-🎨 Frontend Agent (plans UI/UX)
+🎨 Frontend Agent (plans UI/UX) - Parallel with Backend
     ↓
 🛡️ QA Agent (identifies tests & issues)
     ↓
 Generated Code & Recommendations
 ```
+
+### Research Integration
+
+The Architect agent automatically performs research when it detects keywords like:
+- "best practice" / "best way"
+- "how to" / "tutorial" / "guide"
+- "implement" / "integration" / "setup"
+- "recommend" / "compare" / "vs"
+
+When triggered:
+1. Brave Search API retrieves top 5 relevant sources
+2. Research results are summarized and provided to the Architect agent
+3. UI displays clickable research sources with descriptions
+4. Research data persists in conversation history
 
 ### Context Management
 
@@ -202,6 +228,12 @@ const safeOutputTokens = Math.min(8192, Math.max(1000, maxModelTokens - promptTo
 - Verify Replit AI Integrations are configured
 - Ensure network connectivity
 
+### Brave Search Issues
+- The app gracefully degrades if Brave Search API is unavailable
+- Research features are optional - agents will still respond without it
+- If getting 422 errors: verify your Brave Search API key is valid
+- Check server logs for `[Brave Search]` messages to debug
+
 ## 📝 Development Guidelines
 
 - **Build incrementally** - Small, focused changes
@@ -225,8 +257,10 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 ## 🙏 Acknowledgments
 
+- **Replit** - Hackathon sponsor providing the development platform
+- **Google Gemini AI** - Hackathon sponsor powering the AI agents
+- **Brave Search** - Hackathon sponsor providing real-time research capabilities
 - **Replit AI Integrations** - For seamless Gemini API access
-- **Google Gemini** - Powering the AI agents
 - **Shadcn UI** - Beautiful component primitives
 - **Web Speech API** - Making voice input possible
 
