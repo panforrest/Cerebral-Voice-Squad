@@ -106,18 +106,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Call Gemini AI with token safeguards
       const promptTokens = estimateTokenCount(fullPrompt);
-      const maxModelTokens = 8192; // Gemini 2.5 Flash limit for prompt+completion
-      const safeOutputTokens = Math.min(8192, Math.max(1000, maxModelTokens - promptTokens));
+      const maxModelTokens = 1000000; // Gemini 3 Pro Preview: 1M context window!
+      const maxOutputTokens = 8192; // Maximum output tokens per response
+      const safeOutputTokens = Math.min(maxOutputTokens, Math.max(2000, maxOutputTokens - Math.min(promptTokens, 10000)));
       
       console.log(`[${agentRole}] Full prompt: ${fullPrompt.length} chars (~${promptTokens} tokens)`);
       console.log(`[${agentRole}] Allocating ${safeOutputTokens} tokens for output`);
+      console.log(`[${agentRole}] Model: gemini-3-pro-preview (1M context window)`);
       
-      if (promptTokens > maxModelTokens * 0.7) {
-        console.warn(`[${agentRole}] WARNING: Prompt is large (${promptTokens} tokens). May truncate response.`);
+      // With 1M context, we're unlikely to hit limits, but still warn for extremely large prompts
+      if (promptTokens > 100000) {
+        console.warn(`[${agentRole}] WARNING: Very large prompt (${promptTokens} tokens). Consider breaking into smaller requests.`);
       }
       
       const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: "gemini-3-pro-preview",
         contents: fullPrompt,
         config: {
           maxOutputTokens: safeOutputTokens,
@@ -147,13 +150,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const finishReason = response.candidates?.[0]?.finishReason;
       const wasTruncated = finishReason === 'MAX_TOKENS';
       
-      // Include warning if truncated or prompt was too large
+      // Include warning if truncated or prompt is extremely large
       let warning: string | undefined;
       if (wasTruncated) {
-        warning = `The ${agentRole} agent's response was truncated due to length limits. The analysis may be incomplete. Consider simplifying your request.`;
+        warning = `The ${agentRole} agent's response was truncated due to output length limits. The analysis may be incomplete. Consider simplifying your request.`;
         console.warn(`[${agentRole}] TRUNCATED: finishReason=${finishReason}`);
-      } else if (promptTokens > maxModelTokens * 0.7) {
-        warning = `Your request is complex and approaching token limits. Responses may be truncated. Consider breaking it into smaller requests.`;
+      } else if (promptTokens > 100000) {
+        warning = `Your request is extremely complex (${Math.floor(promptTokens / 1000)}K tokens). With Gemini 3 Pro's 1M context window, this should work, but consider breaking into smaller requests if issues occur.`;
       }
 
       res.json({ 
