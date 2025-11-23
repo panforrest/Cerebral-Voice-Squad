@@ -59,15 +59,14 @@ export async function generateSpeech(options: MinimaxTTSOptions): Promise<Buffer
     console.log(`[Minimax TTS] Generating speech: ${text.substring(0, 50)}...`);
     console.log(`[Minimax TTS] Model: ${model}, Voice: ${voiceConfig.voiceId || 'male-qn-qingse'}`);
 
-    // Minimax API uses flat structure, not nested voice_setting
+    // Minimax API - use minimal required parameters to avoid error 2013
     const requestBody: any = {
-      model,
       text,
-      voice_id: voiceConfig.voiceId || 'male-qn-qingse', // Top-level voice_id is required
+      model,
+      voice_id: voiceConfig.voiceId || 'male-qn-qingse',
+      // Optional parameters - only include if we want to customize
       speed: voiceConfig.speed || 1.0,
-      vol: 1.0,
       pitch: 0,
-      emotion: voiceConfig.emotion || 'neutral',
       audio_sample_rate: 32000,
       bitrate: 128000,
       format: 'mp3',
