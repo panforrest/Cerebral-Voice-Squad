@@ -354,7 +354,7 @@ export default function Home() {
             message: qaData.message || "Error generating response"
           }
         },
-        researchData
+        researchData: architectData.researchData || null
       };
       setConversations(prev => [newConversation, ...prev]);
       setActiveConversation(newConversation.id);
