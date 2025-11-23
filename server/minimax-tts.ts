@@ -18,18 +18,22 @@ export interface MinimaxTTSOptions {
 // Agent-specific voice configurations
 export const AGENT_VOICES: Record<string, VoiceConfig> = {
   architect: {
+    voiceId: 'Male_Narrator', // Professional, authoritative voice
     emotion: 'neutral',
     speed: 0.95, // Slightly slower, more thoughtful
   },
   backend: {
+    voiceId: 'Friendly_Person', // Technical but approachable
     emotion: 'neutral',
     speed: 1.0, // Normal pace, technical precision
   },
   frontend: {
+    voiceId: 'Wise_Woman', // Creative, warm female voice
     emotion: 'happy',
     speed: 1.05, // Slightly faster, more energetic
   },
   qa: {
+    voiceId: 'Male_Narrator', // Analytical, deliberate voice
     emotion: 'neutral',
     speed: 0.98, // Careful, deliberate pace
   },
@@ -47,11 +51,12 @@ export async function generateSpeech(options: MinimaxTTSOptions): Promise<Buffer
     console.log(`[Minimax TTS] Generating speech: ${text.substring(0, 50)}...`);
     console.log(`[Minimax TTS] Model: ${model}, Emotion: ${voiceConfig.emotion || 'auto'}`);
 
-    const requestBody = {
+    const requestBody: any = {
       model,
       text,
       stream: false,
       voice_setting: {
+        voice_id: voiceConfig.voiceId || 'Male_Narrator', // Required by Minimax API
         emotion: voiceConfig.emotion || 'neutral',
         speed: voiceConfig.speed || 1.0,
       },
@@ -61,11 +66,6 @@ export async function generateSpeech(options: MinimaxTTSOptions): Promise<Buffer
         bitrate: 128000,
       },
     };
-
-    // Add voice_id if provided (for voice cloning)
-    if (voiceConfig.voiceId) {
-      (requestBody as any).voice_id = voiceConfig.voiceId;
-    }
 
     const response = await fetch(MINIMAX_BASE_URL, {
       method: 'POST',
