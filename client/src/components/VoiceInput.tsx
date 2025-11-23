@@ -22,6 +22,8 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
   const recognitionRef = useRef<any>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const silenceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const fullTranscriptRef = useRef<string>("");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -53,7 +55,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
 
     // Initialize speech recognition
     const recognition = new SpeechRecognition();
-    recognition.continuous = true; // Keep listening for longer
+    recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = 'en-US';
     recognition.maxAlternatives = 1;
@@ -61,55 +63,62 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     recognition.onstart = () => {
       setIsListening(true);
       setInterimTranscript("");
+      fullTranscriptRef.current = "";
     };
 
     recognition.onresult = (event: any) => {
       let interimText = '';
       let finalText = '';
 
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+      // Collect all results
+      for (let i = 0; i < event.results.length; i++) {
         const transcript = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          finalText += transcript;
+          finalText += transcript + ' ';
         } else {
           interimText += transcript;
         }
       }
 
-      if (interimText) {
-        setInterimTranscript(interimText);
+      // Update accumulated final transcript
+      if (finalText) {
+        fullTranscriptRef.current += finalText;
       }
 
-      if (finalText) {
-        // Clear timeout if speech was detected
-        if (timeoutRef.current) {
-          clearTimeout(timeoutRef.current);
-          timeoutRef.current = null;
-        }
-        
-        // Stop recognition
-        recognition.stop();
-        setIsListening(false);
-        setInterimTranscript("");
-        
-        // Cleanup media stream
-        if (mediaStreamRef.current) {
-          mediaStreamRef.current.getTracks().forEach(track => track.stop());
-          mediaStreamRef.current = null;
-        }
-        onTranscript(finalText);
+      // Show current interim text
+      if (interimText) {
+        setInterimTranscript(fullTranscriptRef.current + interimText);
+      } else if (fullTranscriptRef.current) {
+        setInterimTranscript(fullTranscriptRef.current.trim());
       }
+
+      // Clear existing silence timeout
+      if (silenceTimeoutRef.current) {
+        clearTimeout(silenceTimeoutRef.current);
+      }
+
+      // Set new silence timeout - auto-stop after 2 seconds of silence
+      silenceTimeoutRef.current = setTimeout(() => {
+        if (recognitionRef.current && fullTranscriptRef.current.trim()) {
+          recognitionRef.current.stop();
+        }
+      }, 2000);
     };
 
     recognition.onerror = (event: any) => {
-      // Clear timeout
+      // Clear timeouts
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
         timeoutRef.current = null;
       }
+      if (silenceTimeoutRef.current) {
+        clearTimeout(silenceTimeoutRef.current);
+        silenceTimeoutRef.current = null;
+      }
       
       setIsListening(false);
       setInterimTranscript("");
+      fullTranscriptRef.current = "";
       
       // Cleanup media stream on error
       if (mediaStreamRef.current) {
@@ -117,7 +126,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         mediaStreamRef.current = null;
       }
       
-      // Ignore 'no-speech' and 'aborted' errors as they're expected when user stops manually
+      // Ignore 'no-speech' and 'aborted' errors as they're expected
       if (event.error === 'no-speech' || event.error === 'aborted') {
         return;
       }
@@ -146,19 +155,40 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     };
 
     recognition.onend = () => {
-      // Clear timeout
+      // Clear timeouts
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
         timeoutRef.current = null;
       }
+      if (silenceTimeoutRef.current) {
+        clearTimeout(silenceTimeoutRef.current);
+        silenceTimeoutRef.current = null;
+      }
       
       setIsListening(false);
-      setInterimTranscript("");
       
-      // Cleanup media stream when recognition ends
-      if (mediaStreamRef.current) {
-        mediaStreamRef.current.getTracks().forEach(track => track.stop());
-        mediaStreamRef.current = null;
+      // Send the accumulated transcript if we have one
+      const finalTranscript = fullTranscriptRef.current.trim();
+      if (finalTranscript) {
+        setInterimTranscript("");
+        fullTranscriptRef.current = "";
+        
+        // Cleanup media stream
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach(track => track.stop());
+          mediaStreamRef.current = null;
+        }
+        
+        onTranscript(finalTranscript);
+      } else {
+        setInterimTranscript("");
+        fullTranscriptRef.current = "";
+        
+        // Cleanup media stream
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach(track => track.stop());
+          mediaStreamRef.current = null;
+        }
       }
     };
 
@@ -167,6 +197,9 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     return () => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
+      }
+      if (silenceTimeoutRef.current) {
+        clearTimeout(silenceTimeoutRef.current);
       }
       if (recognitionRef.current) {
         recognitionRef.current.stop();
@@ -195,19 +228,18 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         mediaStreamRef.current = stream;
         
+        // Reset transcript
+        fullTranscriptRef.current = "";
+        
         // Start speech recognition after permission is granted
         recognitionRef.current?.start();
         
-        // Auto-stop after 15 seconds if no speech detected
+        // Auto-stop after 30 seconds max
         timeoutRef.current = setTimeout(() => {
-          if (recognitionRef.current && isListening) {
+          if (recognitionRef.current) {
             recognitionRef.current.stop();
-            toast({
-              title: "Timeout",
-              description: "No speech detected. Please try again and speak clearly.",
-            });
           }
-        }, 15000);
+        }, 30000);
       } catch (error: any) {
         console.error('Error accessing microphone:', error);
         
@@ -225,9 +257,14 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         });
       }
     } else {
+      // User manually stopped - send what we have
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
         timeoutRef.current = null;
+      }
+      if (silenceTimeoutRef.current) {
+        clearTimeout(silenceTimeoutRef.current);
+        silenceTimeoutRef.current = null;
       }
       recognitionRef.current?.stop();
     }
@@ -263,7 +300,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         )}
       </button>
       
-      <div className="text-center min-h-[3rem] max-w-md">
+      <div className="text-center min-h-[3rem] max-w-md px-4">
         {!isSupported ? (
           <p className="text-sm text-destructive" data-testid="text-voice-status">
             {errorMessage}
@@ -274,7 +311,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
           </p>
         ) : (
           <p className="text-sm text-muted-foreground" data-testid="text-voice-status">
-            {isProcessing ? 'Processing...' : isListening ? 'Listening... speak clearly and pause when done' : 'Click microphone and start speaking'}
+            {isProcessing ? 'Processing...' : isListening ? 'Speak now... (auto-stops after 2 sec pause)' : 'Click microphone and start speaking'}
           </p>
         )}
       </div>
