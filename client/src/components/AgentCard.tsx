@@ -89,37 +89,44 @@ export default function AgentCard({
               data-testid={`img-avatar-${agentType}`}
             />
           </div>
-          <div>
+          <div className="flex-1">
             <h3 className="text-lg font-semibold" data-testid={`text-agent-name-${agentType}`}>{name}</h3>
             <p className="text-xs text-muted-foreground">{role}</p>
           </div>
         </div>
-        {getStatusBadge()}
+        <div className="flex items-center gap-2">
+          {audioUrl && (
+            <Button 
+              size="default"
+              variant={isPlaying ? "destructive" : "default"}
+              onClick={handlePlayPause}
+              data-testid={`button-audio-${agentType}`}
+              className="gap-2"
+            >
+              {isPlaying ? (
+                <>
+                  <Pause className="w-4 h-4" />
+                  Stop
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4" />
+                  Play
+                </>
+              )}
+            </Button>
+          )}
+          {getStatusBadge()}
+        </div>
       </CardHeader>
       
       {message && (
-        <CardContent className="space-y-3 flex-1 flex flex-col min-h-0">
+        <CardContent className="flex-1 flex flex-col min-h-0">
           <ScrollArea className="flex-1 rounded-lg bg-muted p-4">
             <p className="text-sm leading-relaxed pr-4" data-testid={`text-agent-message-${agentType}`}>
               {message}
             </p>
           </ScrollArea>
-          
-          {audioUrl && (
-            <div className="flex items-center gap-2 shrink-0">
-              <Button 
-                size="icon" 
-                variant="ghost"
-                onClick={handlePlayPause}
-                data-testid={`button-audio-${agentType}`}
-              >
-                {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              </Button>
-              <div className="flex-1 h-1 bg-muted rounded-full overflow-hidden">
-                <div className={`h-full bg-primary transition-all duration-300 ${isPlaying ? 'w-1/2' : 'w-0'}`} />
-              </div>
-            </div>
-          )}
         </CardContent>
       )}
     </Card>
