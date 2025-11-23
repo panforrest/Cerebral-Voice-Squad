@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ExternalLink, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { SiBrave } from "react-icons/si";
 
 interface SearchResult {
   title: string;
@@ -25,8 +26,9 @@ export default function ResearchSources({ data }: ResearchSourcesProps) {
         <div className="flex items-center gap-2">
           <Search className="w-5 h-5 text-primary" />
           <CardTitle className="text-lg">Research Sources</CardTitle>
-          <Badge variant="secondary" className="ml-auto">
-            Brave Search
+          <Badge variant="secondary" className="ml-auto flex items-center gap-1.5" data-testid="badge-brave-search">
+            <SiBrave className="w-3.5 h-3.5" />
+            <span>Brave Search</span>
           </Badge>
         </div>
       </CardHeader>
