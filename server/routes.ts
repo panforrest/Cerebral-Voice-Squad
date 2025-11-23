@@ -278,28 +278,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         warning = `Your request is complex. Demo mode uses a faster model with smaller context. Switch to Production mode for better handling of complex requests.`;
       }
 
-      // TEMPORARILY DISABLED: Minimax TTS integration
-      // The API is returning "invalid params, empty field" errors
-      // Disabling TTS so the demo can work with text-only output
+      // Generate speech audio using Minimax TTS
       let audioData: string | null = null;
-      
-      // Uncomment below to re-enable TTS once API issue is resolved:
-      /*
       try {
         const audioBuffer = await generateAgentSpeech(agentRole, message);
         if (audioBuffer) {
+          // Convert buffer to base64 for transmission
           audioData = audioBuffer.toString('base64');
           const audioSizeKB = Math.round(audioData.length / 1024);
           console.log(`[${agentRole}] Generated ${audioSizeKB}KB of base64 audio`);
           
+          // Safeguard: Warn if audio is extremely large (> 1MB base64 ≈ 750KB MP3)
           if (audioData.length > 1024 * 1024) {
             console.warn(`[${agentRole}] WARNING: Large audio response (${audioSizeKB}KB) may delay response`);
           }
         }
       } catch (ttsError: any) {
         console.error(`[${agentRole}] TTS generation failed:`, ttsError.message);
+        // Continue without audio - don't break the response
       }
-      */
 
       res.json({ 
         message: message.trim(),

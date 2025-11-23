@@ -1,8 +1,9 @@
 import fetch from 'node-fetch';
 
 const MINIMAX_API_KEY = process.env.MINIMAX_API_KEY;
-// Try the main .io domain instead of .chat
-const MINIMAX_BASE_URL = 'https://api.minimax.io/v1/t2a_v2';
+const MINIMAX_GROUP_ID = process.env.MINIMAX_GROUP_ID;
+// Use .chat domain with GroupId query parameter
+const MINIMAX_BASE_URL = 'https://api.minimaxi.chat/v1/t2a_v2';
 
 export interface VoiceConfig {
   voiceId?: string;
@@ -47,11 +48,16 @@ export async function generateSpeech(options: MinimaxTTSOptions): Promise<Buffer
     return null;
   }
 
+  if (!MINIMAX_GROUP_ID) {
+    console.warn('[Minimax TTS] GroupId not configured, skipping TTS generation');
+    return null;
+  }
+
   try {
     const { text, model = 'speech-02-turbo', voiceConfig = {} } = options;
 
     console.log(`[Minimax TTS] Generating speech: ${text.substring(0, 50)}...`);
-    console.log(`[Minimax TTS] Model: ${model}, Emotion: ${voiceConfig.emotion || 'auto'}`);
+    console.log(`[Minimax TTS] Model: ${model}, Voice: ${voiceConfig.voiceId || 'male-qn-qingse'}`);
 
     // Minimax API uses flat structure, not nested voice_setting
     const requestBody: any = {
@@ -67,9 +73,10 @@ export async function generateSpeech(options: MinimaxTTSOptions): Promise<Buffer
       format: 'mp3',
     };
 
-    console.log('[Minimax TTS] Request body:', JSON.stringify(requestBody, null, 2));
+    // Add GroupId as query parameter (REQUIRED by Minimax API)
+    const urlWithGroupId = `${MINIMAX_BASE_URL}?GroupId=${MINIMAX_GROUP_ID}`;
 
-    const response = await fetch(MINIMAX_BASE_URL, {
+    const response = await fetch(urlWithGroupId, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${MINIMAX_API_KEY}`,

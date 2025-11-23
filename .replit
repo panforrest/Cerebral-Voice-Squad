@@ -53,10 +53,6 @@ externalPort = 3000
 localPort = 40857
 externalPort = 3002
 
-[[ports]]
-localPort = 43267
-externalPort = 4200
-
 [userenv]
 
 [userenv.development]
