@@ -56,4 +56,4 @@ externalPort = 3002
 [userenv]
 
 [userenv.development]
-MOCK_BRAVE_SEARCH = "true"
+MOCK_BRAVE_SEARCH = "false"
