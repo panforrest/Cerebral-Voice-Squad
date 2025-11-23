@@ -56,6 +56,33 @@ const AGENT_PROMPTS = {
 - Reference specific concerns from architect, backend, and frontend implementations with technical precision`
 };
 
+// Simplified prompts for Demo Mode - focus on speed and conciseness
+const DEMO_AGENT_PROMPTS = {
+  architect: `You are an Architect Agent. Analyze the request and provide:
+- Quick system overview (2-3 sentences)
+- Key technology choices (bullet points)
+- Basic component structure
+- ONE simple code example (max 15 lines)
+Keep response under 300 words. Be concise and actionable.`,
+
+  backend: `You are a Backend Agent. Based on the architect's plan, provide:
+- API endpoints needed (bullet list)
+- Data model (simple schema)
+- ONE code example showing main API route (max 20 lines)
+Keep response under 300 words. Be direct and practical.`,
+
+  frontend: `You are a Frontend Agent. Based on backend APIs, provide:
+- UI components needed (bullet list)
+- State management approach (1 sentence)
+- ONE React component example (max 25 lines)
+Keep response under 300 words. Focus on essentials.`,
+
+  qa: `You are a QA Agent. Review the implementation and provide:
+- 3-5 key test scenarios (bullet points)
+- ONE simple test code example (max 15 lines)
+Keep response under 200 words. Be concise.`
+};
+
 // Estimate token count (rough approximation: ~4 chars per token)
 function estimateTokenCount(text: string): number {
   return Math.ceil(text.length / 4);
@@ -110,17 +137,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Combine system prompt and user prompt into one
-      const systemPrompt = AGENT_PROMPTS[agentRole as keyof typeof AGENT_PROMPTS];
-      const fullPrompt = `${systemPrompt}\n\n${prompt}\n\nAs the ${agentRole} agent, provide your detailed analysis and recommendations.`;
+      // Use simplified prompts in Demo Mode for faster, more concise responses
+      const promptMap = demoMode ? DEMO_AGENT_PROMPTS : AGENT_PROMPTS;
+      const systemPrompt = promptMap[agentRole as keyof typeof AGENT_PROMPTS];
+      const fullPrompt = `${systemPrompt}\n\n${prompt}\n\nAs the ${agentRole} agent, provide your ${demoMode ? 'concise' : 'detailed'} analysis and recommendations.`;
 
       // Call Gemini AI with token safeguards
-      // Demo Mode: Use faster gemini-2.5-flash for quick demos (~10-15s per agent)
+      // Demo Mode: Use faster gemini-2.5-flash for quick demos (~5-10s per agent)
       // Production: Use gemini-3-pro-preview for highest quality (~30-60s per agent)
       const model = demoMode ? "gemini-2.5-flash" : "gemini-3-pro-preview";
       const promptTokens = estimateTokenCount(fullPrompt);
       const maxModelTokens = demoMode ? 8192 : 1000000; // Flash: 8K, Pro: 1M context
-      const maxOutputTokens = 8192; // Maximum output tokens per response
-      const safeOutputTokens = Math.min(maxOutputTokens, Math.max(demoMode ? 1000 : 2000, maxOutputTokens - Math.min(promptTokens, 10000)));
+      // CRITICAL: In demo mode, limit output to ~500 tokens (300 words) for speed
+      const maxOutputTokens = demoMode ? 500 : 8192;
+      const safeOutputTokens = Math.min(maxOutputTokens, Math.max(demoMode ? 500 : 2000, maxOutputTokens - Math.min(promptTokens, 10000)));
       
       console.log(`[${agentRole}] Mode: ${demoMode ? 'DEMO (Fast)' : 'PRODUCTION (High Quality)'}`);
       console.log(`[${agentRole}] Full prompt: ${fullPrompt.length} chars (~${promptTokens} tokens)`);
