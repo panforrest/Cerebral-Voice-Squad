@@ -21,6 +21,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
   const [errorMessage, setErrorMessage] = useState("");
   const recognitionRef = useRef<any>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -52,9 +53,10 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
 
     // Initialize speech recognition
     const recognition = new SpeechRecognition();
-    recognition.continuous = false;
+    recognition.continuous = true; // Keep listening for longer
     recognition.interimResults = true;
     recognition.lang = 'en-US';
+    recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
       setIsListening(true);
@@ -79,8 +81,17 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       }
 
       if (finalText) {
+        // Clear timeout if speech was detected
+        if (timeoutRef.current) {
+          clearTimeout(timeoutRef.current);
+          timeoutRef.current = null;
+        }
+        
+        // Stop recognition
+        recognition.stop();
         setIsListening(false);
         setInterimTranscript("");
+        
         // Cleanup media stream
         if (mediaStreamRef.current) {
           mediaStreamRef.current.getTracks().forEach(track => track.stop());
@@ -91,6 +102,12 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     };
 
     recognition.onerror = (event: any) => {
+      // Clear timeout
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+      
       setIsListening(false);
       setInterimTranscript("");
       
@@ -100,12 +117,14 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         mediaStreamRef.current = null;
       }
       
+      // Ignore 'no-speech' and 'aborted' errors as they're expected when user stops manually
+      if (event.error === 'no-speech' || event.error === 'aborted') {
+        return;
+      }
+      
       let errorMessage = "Voice recognition error";
       
       switch (event.error) {
-        case 'no-speech':
-          errorMessage = "No speech detected. Please try again.";
-          break;
         case 'audio-capture':
           errorMessage = "Microphone not found. Please check your device.";
           break;
@@ -127,6 +146,12 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     };
 
     recognition.onend = () => {
+      // Clear timeout
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+      
       setIsListening(false);
       setInterimTranscript("");
       
@@ -140,6 +165,9 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     recognitionRef.current = recognition;
 
     return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
       if (recognitionRef.current) {
         recognitionRef.current.stop();
       }
@@ -169,6 +197,17 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         
         // Start speech recognition after permission is granted
         recognitionRef.current?.start();
+        
+        // Auto-stop after 15 seconds if no speech detected
+        timeoutRef.current = setTimeout(() => {
+          if (recognitionRef.current && isListening) {
+            recognitionRef.current.stop();
+            toast({
+              title: "Timeout",
+              description: "No speech detected. Please try again and speak clearly.",
+            });
+          }
+        }, 15000);
       } catch (error: any) {
         console.error('Error accessing microphone:', error);
         
@@ -186,6 +225,10 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
         });
       }
     } else {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
       recognitionRef.current?.stop();
     }
   };
@@ -231,7 +274,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
           </p>
         ) : (
           <p className="text-sm text-muted-foreground" data-testid="text-voice-status">
-            {isProcessing ? 'Processing...' : isListening ? 'Listening... (speak now)' : 'Click to speak'}
+            {isProcessing ? 'Processing...' : isListening ? 'Listening... speak clearly and pause when done' : 'Click microphone and start speaking'}
           </p>
         )}
       </div>
