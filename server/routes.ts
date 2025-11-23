@@ -96,10 +96,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      // Extract text from response
-      const message = response.text || "I apologize, but I couldn't generate a response.";
+      // Debug: Log response structure
+      console.log(`[${agentRole}] Response type:`, typeof response);
+      console.log(`[${agentRole}] Response keys:`, Object.keys(response || {}));
+      console.log(`[${agentRole}] Has .text property:`, 'text' in (response || {}));
       
-      console.log(`[${agentRole}] Full message: ${message.substring(0, 100)}... (${message.length} chars)`);
+      // Try multiple extraction methods
+      let message = "";
+      
+      if (response && typeof response.text === 'string') {
+        message = response.text;
+        console.log(`[${agentRole}] Extracted via response.text`);
+      } else if (response && typeof response === 'object') {
+        // Log the full structure for debugging
+        console.log(`[${agentRole}] Full response:`, JSON.stringify(response, null, 2).substring(0, 500));
+        message = "I apologize, but I couldn't generate a response.";
+      } else {
+        message = "I apologize, but I couldn't generate a response.";
+      }
+      
+      console.log(`[${agentRole}] Final message length: ${message.length} chars`);
 
       res.json({ message: message.trim() });
     } catch (error: any) {
