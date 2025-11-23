@@ -320,7 +320,7 @@ export default function Home() {
         });
       }
       
-      // Update architect UI (non-blocking) and START backend/frontend immediately
+      // Update architect UI and show message immediately
       setAgentStates(prev => ({
         ...prev,
         architect: { 
@@ -329,30 +329,37 @@ export default function Home() {
           audioData: architectData.audioData
         },
         backend: { status: 'thinking', message: '' },
-        frontend: { status: 'thinking', message: '' }
+        frontend: { status: 'thinking', message: '' },
+        qa: { status: 'thinking', message: '' }
       }));
 
-      // Play architect audio if available (await to prevent overlap)
+      // Auto-play architect audio (NON-BLOCKING - don't await!)
       if (architectData.audioData) {
         setPlayingAgent('architect');
-        await playAudio(
+        playAudio(
           architectData.audioData,
           () => setIsAudioPlaying(true),
           () => {
             setIsAudioPlaying(false);
             setPlayingAgent(null);
+            // Mark architect complete after audio finishes
+            setAgentStates(prev => ({
+              ...prev,
+              architect: { ...prev.architect, status: 'complete' }
+            }));
           }
         );
+      } else {
+        // No audio, mark complete immediately
+        setAgentStates(prev => ({
+          ...prev,
+          architect: { ...prev.architect, status: 'complete' }
+        }));
       }
 
-      // Mark architect complete after audio playback
-      setAgentStates(prev => ({
-        ...prev,
-        architect: { ...prev.architect, status: 'complete' }
-      }));
-
-      // Backend and Frontend Agents (PARALLEL EXECUTION - started immediately!)
-      const [backendResponse, frontendResponse] = await Promise.all([
+      // START ALL REMAINING AGENTS IMMEDIATELY (while Architect is still speaking!)
+      // Backend/Frontend/QA all run in parallel
+      const [backendResponse, frontendResponse, qaResponse] = await Promise.all([
         fetch('/api/agents/discuss', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -361,7 +368,7 @@ export default function Home() {
             agentRole: 'backend',
             context,
             demoMode,
-            previousResearch // Include research context if available
+            previousResearch
           })
         }),
         fetch('/api/agents/discuss', {
@@ -372,27 +379,39 @@ export default function Home() {
             agentRole: 'frontend',
             context,
             demoMode,
-            previousResearch // Include research context if available
+            previousResearch
+          })
+        }),
+        fetch('/api/agents/discuss', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            transcript: text, 
+            agentRole: 'qa',
+            context,
+            demoMode,
+            previousResearch
           })
         })
       ]);
       
-      if (!backendResponse.ok) {
-        throw new Error(`Backend API error: ${backendResponse.status}`);
-      }
-      if (!frontendResponse.ok) {
-        throw new Error(`Frontend API error: ${frontendResponse.status}`);
-      }
+      // Check all responses
+      if (!backendResponse.ok) throw new Error(`Backend API error: ${backendResponse.status}`);
+      if (!frontendResponse.ok) throw new Error(`Frontend API error: ${frontendResponse.status}`);
+      if (!qaResponse.ok) throw new Error(`QA API error: ${qaResponse.status}`);
       
-      const [backendData, frontendData] = await Promise.all([
+      // Parse all responses in parallel
+      const [backendData, frontendData, qaData] = await Promise.all([
         backendResponse.json(),
-        frontendResponse.json()
+        frontendResponse.json(),
+        qaResponse.json()
       ]);
       
+      // Update context
       context.push({ role: 'Backend', message: backendData.message });
       context.push({ role: 'Frontend', message: frontendData.message });
       
-      // Show warnings if prompt was too large or truncated (unless in Demo Mode)
+      // Show warnings (unless Demo Mode)
       if (backendData.warning && !demoMode) {
         toast({
           title: backendData.truncated ? "⚠️ Response Truncated" : "⚠️ Complex Request",
@@ -409,8 +428,16 @@ export default function Home() {
           duration: 8000,
         });
       }
+      if (qaData.warning && !demoMode) {
+        toast({
+          title: qaData.truncated ? "⚠️ Response Truncated" : "⚠️ Complex Request",
+          description: qaData.warning,
+          variant: "destructive",
+          duration: 8000,
+        });
+      }
       
-      // Mark backend/frontend as complete (user can manually play audio)
+      // Mark ALL agents as complete with Play buttons available
       setAgentStates(prev => ({
         ...prev,
         backend: { 
@@ -423,41 +450,6 @@ export default function Home() {
           message: frontendData.message || "Error generating response",
           audioData: frontendData.audioData
         },
-        qa: { status: 'thinking', message: '' }
-      }));
-
-      // QA Agent
-      const qaResponse = await fetch('/api/agents/discuss', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          transcript: text, 
-          agentRole: 'qa',
-          context,
-          demoMode,
-          previousResearch // Include research context if available
-        })
-      });
-      
-      if (!qaResponse.ok) {
-        throw new Error(`QA API error: ${qaResponse.status}`);
-      }
-      
-      const qaData = await qaResponse.json();
-      
-      // Show warning if prompt was too large or truncated (unless in Demo Mode)
-      if (qaData.warning && !demoMode) {
-        toast({
-          title: qaData.truncated ? "⚠️ Response Truncated" : "⚠️ Complex Request",
-          description: qaData.warning,
-          variant: "destructive",
-          duration: 8000,
-        });
-      }
-      
-      // Mark QA as complete (user can manually play audio)
-      setAgentStates(prev => ({
-        ...prev,
         qa: { 
           status: 'complete', 
           message: qaData.message || "Error generating response",
