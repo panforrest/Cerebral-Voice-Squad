@@ -40,3 +40,7 @@ integrations = ["javascript_websocket:1.0.0", "javascript_gemini_ai_integrations
 [[ports]]
 localPort = 5000
 externalPort = 80
+
+[[ports]]
+localPort = 40093
+externalPort = 3000

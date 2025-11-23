@@ -77,6 +77,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       prompt += `As the ${agentRole} agent, provide your analysis and recommendations.`;
 
       // Call Gemini AI
+      console.log(`[${agentRole}] Calling Gemini with prompt length: ${prompt.length}`);
+      
       const response = await ai.models.generateContent({
         model: "gemini-2.5-flash",
         contents: [
@@ -89,12 +91,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         ],
         config: {
-          maxOutputTokens: 150, // Keep responses concise
+          maxOutputTokens: 300, // Increased for better responses
           temperature: 0.7,
         }
       });
 
-      const message = response.text || "I apologize, but I couldn't generate a response.";
+      console.log(`[${agentRole}] Gemini response received:`, JSON.stringify(response).substring(0, 200));
+      
+      // Extract text from response
+      let message = "";
+      if (response.text) {
+        message = response.text;
+      } else if (response.candidates && response.candidates[0]?.content?.parts?.[0]?.text) {
+        message = response.candidates[0].content.parts[0].text;
+      } else {
+        message = "I apologize, but I couldn't generate a response.";
+      }
+      
+      console.log(`[${agentRole}] Extracted message length: ${message.length}`);
 
       res.json({ message: message.trim() });
     } catch (error: any) {
