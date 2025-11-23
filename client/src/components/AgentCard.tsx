@@ -4,6 +4,10 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Play, Pause, Check, Loader2, LucideIcon } from "lucide-react";
 import { useState } from "react";
+import architectAvatar from "@assets/generated_images/architect_agent_avatar_icon.png";
+import backendAvatar from "@assets/generated_images/backend_agent_avatar_icon.png";
+import frontendAvatar from "@assets/generated_images/frontend_agent_avatar_icon.png";
+import qaAvatar from "@assets/generated_images/qa_agent_avatar_icon.png";
 
 export type AgentStatus = 'idle' | 'thinking' | 'speaking' | 'complete';
 export type AgentType = 'architect' | 'backend' | 'frontend' | 'qa';
@@ -57,6 +61,13 @@ export default function AgentCard({
     qa: 'text-green-600 dark:text-green-400',
   };
 
+  const agentAvatars = {
+    architect: architectAvatar,
+    backend: backendAvatar,
+    frontend: frontendAvatar,
+    qa: qaAvatar,
+  };
+
   return (
     <Card 
       className={`h-80 flex flex-col transition-all duration-300 ${status === 'speaking' ? 'ring-2 ring-primary' : ''}`}
@@ -64,8 +75,13 @@ export default function AgentCard({
     >
       <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-3 shrink-0">
         <div className="flex items-center gap-3">
-          <div className={`w-12 h-12 rounded-lg bg-muted flex items-center justify-center ${agentColors[agentType]}`}>
-            <Icon className="w-6 h-6" />
+          <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted flex items-center justify-center shrink-0">
+            <img 
+              src={agentAvatars[agentType]} 
+              alt={`${name} avatar`}
+              className="w-full h-full object-cover"
+              data-testid={`img-avatar-${agentType}`}
+            />
           </div>
           <div>
             <h3 className="text-lg font-semibold" data-testid={`text-agent-name-${agentType}`}>{name}</h3>
