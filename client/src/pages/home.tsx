@@ -327,9 +327,47 @@ export default function Home() {
       // Store research data if available
       if (architectData.researchData) {
         setResearchData(architectData.researchData);
+        
+        // If this is JUST research (not a follow-up implementation), STOP HERE
+        if (!isFollowUpImplementation) {
+          setAgentStates(prev => ({
+            ...prev,
+            architect: { 
+              status: 'complete', 
+              message: architectData.message || "Error generating response",
+              audioData: architectData.audioData
+            }
+          }));
+          
+          toast({
+            title: "🔍 Research Completed",
+            description: `Found ${architectData.researchData.results.length} relevant sources. Enable "Apply Research" and send another request to implement.`,
+            duration: 6000,
+          });
+          
+          setIsProcessing(false);
+          
+          // Auto-play architect audio for research results
+          if (architectData.audioData) {
+            setPlayingAgent('architect');
+            playOrResumeAudio(
+              'architect',
+              architectData.audioData,
+              () => setIsAudioPlaying(true),
+              () => {
+                setIsAudioPlaying(false);
+                setPlayingAgent(null);
+              }
+            );
+          }
+          
+          return; // STOP - don't process other agents yet
+        }
+        
+        // If we reach here, it's a follow-up implementation request
         toast({
-          title: "🔍 Research Completed",
-          description: `Found ${architectData.researchData.results.length} relevant sources via Brave Search`,
+          title: "🔍 Implementing Research",
+          description: `Using ${architectData.researchData.results.length} sources to implement your request`,
           duration: 4000,
         });
       }
