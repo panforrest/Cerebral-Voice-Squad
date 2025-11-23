@@ -150,6 +150,7 @@ export default function Home() {
       }
       
       const architectData = await architectResponse.json();
+      context.push({ role: 'Architect', message: architectData.message });
       
       // Show warning if prompt was too large or truncated (unless in Demo Mode)
       if (architectData.warning && !demoMode) {
@@ -161,26 +162,26 @@ export default function Home() {
         });
       }
       
+      // Update architect UI (non-blocking) and START backend/frontend immediately
       setAgentStates(prev => ({
         ...prev,
         architect: { 
           status: 'speaking', 
           message: architectData.message || "Error generating response"
-        }
-      }));
-
-      context.push({ role: 'Architect', message: architectData.message });
-
-      // Mark architect as complete before moving to backend
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      setAgentStates(prev => ({
-        ...prev,
-        architect: { ...prev.architect, status: 'complete' },
+        },
         backend: { status: 'thinking', message: '' },
         frontend: { status: 'thinking', message: '' }
       }));
 
-      // Backend and Frontend Agents (PARALLEL EXECUTION)
+      // Mark architect complete after brief display (async, non-blocking)
+      setTimeout(() => {
+        setAgentStates(prev => ({
+          ...prev,
+          architect: { ...prev.architect, status: 'complete' }
+        }));
+      }, 1000);
+
+      // Backend and Frontend Agents (PARALLEL EXECUTION - started immediately!)
       const [backendResponse, frontendResponse] = await Promise.all([
         fetch('/api/agents/discuss', {
           method: 'POST',
@@ -216,6 +217,9 @@ export default function Home() {
         frontendResponse.json()
       ]);
       
+      context.push({ role: 'Backend', message: backendData.message });
+      context.push({ role: 'Frontend', message: frontendData.message });
+      
       // Show warnings if prompt was too large or truncated (unless in Demo Mode)
       if (backendData.warning && !demoMode) {
         toast({
@@ -234,6 +238,7 @@ export default function Home() {
         });
       }
       
+      // Update backend/frontend UI (non-blocking) and START QA immediately
       setAgentStates(prev => ({
         ...prev,
         backend: { 
@@ -243,20 +248,18 @@ export default function Home() {
         frontend: { 
           status: 'speaking', 
           message: frontendData.message || "Error generating response"
-        }
-      }));
-
-      context.push({ role: 'Backend', message: backendData.message });
-      context.push({ role: 'Frontend', message: frontendData.message });
-
-      // Mark both as complete before moving to QA
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      setAgentStates(prev => ({
-        ...prev,
-        backend: { ...prev.backend, status: 'complete' },
-        frontend: { ...prev.frontend, status: 'complete' },
+        },
         qa: { status: 'thinking', message: '' }
       }));
+
+      // Mark both as complete after brief display (async, non-blocking)
+      setTimeout(() => {
+        setAgentStates(prev => ({
+          ...prev,
+          backend: { ...prev.backend, status: 'complete' },
+          frontend: { ...prev.frontend, status: 'complete' }
+        }));
+      }, 1000);
 
       // QA Agent
       const qaResponse = await fetch('/api/agents/discuss', {
