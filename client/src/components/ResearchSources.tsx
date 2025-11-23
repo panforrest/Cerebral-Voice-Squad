@@ -38,14 +38,9 @@ export default function ResearchSources({ data }: ResearchSourcesProps) {
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground italic">
-            Query: "{data.query}"
-          </p>
-          <Badge variant="outline" className="text-xs" data-testid="badge-result-count">
-            Showing {displayCount} of {totalCount}
-          </Badge>
-        </div>
+        <p className="text-sm text-muted-foreground italic">
+          Query: "{data.query}"
+        </p>
         
         <div className="space-y-2">
           {data.results.map((result, index) => (
