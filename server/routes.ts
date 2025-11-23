@@ -74,24 +74,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         prompt += "\n";
       }
 
-      prompt += `As the ${agentRole} agent, provide your analysis and recommendations.`;
+      // Combine system prompt and user prompt into one
+      const systemPrompt = AGENT_PROMPTS[agentRole as keyof typeof AGENT_PROMPTS];
+      const fullPrompt = `${systemPrompt}\n\n${prompt}\n\nAs the ${agentRole} agent, provide your analysis and recommendations.`;
 
       // Call Gemini AI
-      console.log(`[${agentRole}] Calling Gemini with prompt length: ${prompt.length}`);
+      console.log(`[${agentRole}] Full prompt length: ${fullPrompt.length} chars`);
       
       const response = await ai.models.generateContent({
         model: "gemini-2.5-flash",
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { text: AGENT_PROMPTS[agentRole as keyof typeof AGENT_PROMPTS] },
-              { text: prompt }
-            ]
-          }
-        ],
+        contents: fullPrompt,
         config: {
-          maxOutputTokens: 300,
+          maxOutputTokens: 500, // Increased significantly
           temperature: 0.7,
         }
       });
