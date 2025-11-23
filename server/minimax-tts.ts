@@ -1,7 +1,7 @@
 import fetch from 'node-fetch';
 
 const MINIMAX_API_KEY = process.env.MINIMAX_API_KEY;
-const MINIMAX_BASE_URL = 'https://api.minimaxi.chat/v1/text_to_speech';
+const MINIMAX_BASE_URL = 'https://api.minimaxi.chat/v1/t2a_v2';
 
 export interface VoiceConfig {
   voiceId?: string;
@@ -16,24 +16,25 @@ export interface MinimaxTTSOptions {
 }
 
 // Agent-specific voice configurations
+// Using Minimax's actual voice IDs (male-qn-qingse, female-shaonv, etc.)
 export const AGENT_VOICES: Record<string, VoiceConfig> = {
   architect: {
-    voiceId: 'Male_Narrator', // Professional, authoritative voice
+    voiceId: 'male-qn-qingse', // Professional male voice
     emotion: 'neutral',
     speed: 0.95, // Slightly slower, more thoughtful
   },
   backend: {
-    voiceId: 'Friendly_Person', // Technical but approachable
+    voiceId: 'Audiobook_male_2', // Technical male voice
     emotion: 'neutral',
     speed: 1.0, // Normal pace, technical precision
   },
   frontend: {
-    voiceId: 'Wise_Woman', // Creative, warm female voice
+    voiceId: 'female-shaonv', // Young female voice, energetic
     emotion: 'happy',
     speed: 1.05, // Slightly faster, more energetic
   },
   qa: {
-    voiceId: 'Male_Narrator', // Analytical, deliberate voice
+    voiceId: 'male-qn-jingying', // Mature professional male voice
     emotion: 'neutral',
     speed: 0.98, // Careful, deliberate pace
   },
@@ -51,21 +52,21 @@ export async function generateSpeech(options: MinimaxTTSOptions): Promise<Buffer
     console.log(`[Minimax TTS] Generating speech: ${text.substring(0, 50)}...`);
     console.log(`[Minimax TTS] Model: ${model}, Emotion: ${voiceConfig.emotion || 'auto'}`);
 
+    // Minimax API uses flat structure, not nested voice_setting
     const requestBody: any = {
       model,
       text,
-      stream: false,
-      voice_setting: {
-        voice_id: voiceConfig.voiceId || 'Male_Narrator', // Required by Minimax API
-        emotion: voiceConfig.emotion || 'neutral',
-        speed: voiceConfig.speed || 1.0,
-      },
-      audio_setting: {
-        format: 'mp3',
-        sample_rate: 32000,
-        bitrate: 128000,
-      },
+      voice_id: voiceConfig.voiceId || 'male-qn-qingse', // Top-level voice_id is required
+      speed: voiceConfig.speed || 1.0,
+      vol: 1.0,
+      pitch: 0,
+      emotion: voiceConfig.emotion || 'neutral',
+      audio_sample_rate: 32000,
+      bitrate: 128000,
+      format: 'mp3',
     };
+
+    console.log('[Minimax TTS] Request body:', JSON.stringify(requestBody, null, 2));
 
     const response = await fetch(MINIMAX_BASE_URL, {
       method: 'POST',
