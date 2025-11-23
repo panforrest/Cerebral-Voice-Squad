@@ -1,7 +1,8 @@
 import fetch from 'node-fetch';
 
 const MINIMAX_API_KEY = process.env.MINIMAX_API_KEY;
-const MINIMAX_BASE_URL = 'https://api.minimaxi.chat/v1/t2a_v2';
+// Try the main .io domain instead of .chat
+const MINIMAX_BASE_URL = 'https://api.minimax.io/v1/t2a_v2';
 
 export interface VoiceConfig {
   voiceId?: string;
