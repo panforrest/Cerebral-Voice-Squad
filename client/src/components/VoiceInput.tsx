@@ -76,22 +76,35 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       // Reset restart counter - we got speech!
       restartCountRef.current = 0;
       
-      let allText = '';
+      let finalTranscript = '';
+      let interimTranscript = '';
       
-      // Get all final and interim results
+      // Process all results - separate final from interim
       for (let i = 0; i < event.results.length; i++) {
-        const transcript = event.results[i][0].transcript;
-        allText += transcript + ' ';
+        const result = event.results[i];
+        const transcript = result[0].transcript;
+        
+        if (result.isFinal) {
+          console.log("Final result:", transcript);
+          finalTranscript += transcript + ' ';
+        } else {
+          console.log("Interim result:", transcript);
+          interimTranscript += transcript + ' ';
+        }
       }
 
-      const trimmedText = allText.trim();
-      console.log("Current transcript:", trimmedText);
+      // Combine final + interim for display
+      const displayText = (finalTranscript + interimTranscript).trim();
+      console.log("Display transcript:", displayText);
       
-      // Update display
-      setInterimTranscript(trimmedText);
+      // Update display with combined text
+      setInterimTranscript(displayText);
       
-      // Store in ref
-      fullTranscriptRef.current = trimmedText;
+      // Store accumulated final text in ref (this is what gets sent)
+      if (finalTranscript) {
+        fullTranscriptRef.current = (fullTranscriptRef.current + ' ' + finalTranscript).trim();
+        console.log("Accumulated final transcript:", fullTranscriptRef.current);
+      }
     };
 
     recognition.onerror = (event: any) => {
