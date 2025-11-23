@@ -43,6 +43,27 @@ const AGENT_PROMPTS = {
 - Reference specific concerns from the other agents' plans`
 };
 
+// Estimate token count (rough approximation: ~4 chars per token)
+function estimateTokenCount(text: string): number {
+  return Math.ceil(text.length / 4);
+}
+
+// Summarize long agent responses to keep context manageable
+function summarizeResponse(message: string, maxLength: number = 300): string {
+  if (message.length <= maxLength) return message;
+  
+  // Extract key points from the first few sentences
+  const sentences = message.split(/[.!?]\s+/).filter(s => s.length > 20);
+  let summary = '';
+  
+  for (const sentence of sentences) {
+    if ((summary + sentence).length > maxLength - 20) break;
+    summary += sentence + '. ';
+  }
+  
+  return summary.trim() || message.substring(0, maxLength) + '...';
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Agent discussion endpoint
   app.post('/api/agents/discuss', async (req, res) => {
@@ -62,30 +83,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Build context-aware prompt
+      // Build context-aware prompt with summarization
       let prompt = `User request: "${transcript}"\n\n`;
       
-      // Add context from previous agents
+      // Add SUMMARIZED context from previous agents to prevent token overflow
       if (context && context.length > 0) {
-        prompt += "Previous agent responses:\n";
+        prompt += "Previous agent summaries:\n";
         context.forEach((item: any) => {
-          prompt += `- ${item.role}: ${item.message}\n`;
+          const summary = summarizeResponse(item.message, 250);
+          prompt += `- ${item.role}: ${summary}\n`;
         });
         prompt += "\n";
       }
 
       // Combine system prompt and user prompt into one
       const systemPrompt = AGENT_PROMPTS[agentRole as keyof typeof AGENT_PROMPTS];
-      const fullPrompt = `${systemPrompt}\n\n${prompt}\n\nAs the ${agentRole} agent, provide your analysis and recommendations.`;
+      const fullPrompt = `${systemPrompt}\n\n${prompt}\n\nAs the ${agentRole} agent, provide your detailed analysis and recommendations.`;
 
-      // Call Gemini AI
-      console.log(`[${agentRole}] Full prompt length: ${fullPrompt.length} chars`);
+      // Call Gemini AI with token safeguards
+      const promptTokens = estimateTokenCount(fullPrompt);
+      const maxModelTokens = 8192; // Gemini 2.5 Flash limit for prompt+completion
+      const safeOutputTokens = Math.min(8192, Math.max(1000, maxModelTokens - promptTokens));
+      
+      console.log(`[${agentRole}] Full prompt: ${fullPrompt.length} chars (~${promptTokens} tokens)`);
+      console.log(`[${agentRole}] Allocating ${safeOutputTokens} tokens for output`);
+      
+      if (promptTokens > maxModelTokens * 0.7) {
+        console.warn(`[${agentRole}] WARNING: Prompt is large (${promptTokens} tokens). May truncate response.`);
+      }
       
       const response = await ai.models.generateContent({
         model: "gemini-2.5-flash",
         contents: fullPrompt,
         config: {
-          maxOutputTokens: 8192, // Blueprint recommended default
+          maxOutputTokens: safeOutputTokens,
           temperature: 0.7,
         }
       });
@@ -108,7 +139,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const message = response.text || "I apologize, but I couldn't generate a response.";
       console.log(`[${agentRole}] Extracted text length: ${message.length} chars`);
 
-      res.json({ message: message.trim() });
+      // Include warning if prompt was too large
+      const warning = promptTokens > maxModelTokens * 0.7 
+        ? `Note: Your request is complex and may produce truncated responses. Consider breaking it into smaller requests.`
+        : undefined;
+
+      res.json({ 
+        message: message.trim(),
+        warning,
+        tokenInfo: {
+          promptTokens,
+          allocatedOutputTokens: safeOutputTokens
+        }
+      });
     } catch (error: any) {
       console.error('Gemini API error:', error);
       res.status(500).json({ 

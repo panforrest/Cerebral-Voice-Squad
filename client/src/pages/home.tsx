@@ -7,51 +7,52 @@ import ConversationHistory from "@/components/ConversationHistory";
 import { Compass, Database, Palette, Shield, ChevronLeft, ChevronRight, Code2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-
-//todo: remove mock functionality
-const mockConversations = [
-  {
-    id: '1',
-    timestamp: new Date(Date.now() - 3600000),
-    command: 'Build a user dashboard with authentication',
-    status: 'completed' as const,
-  },
-  {
-    id: '2',
-    timestamp: new Date(Date.now() - 7200000),
-    command: 'Create a REST API for blog posts',
-    status: 'completed' as const,
-  },
-];
-
-const mockCode = `import { useState } from 'react';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-
-export default function Dashboard() {
-  const [user, setUser] = useState(null);
-
-  return (
-    <div className="p-6">
-      <Card className="p-6">
-        <h1>Welcome to Dashboard</h1>
-        <Button>Get Started</Button>
-      </Card>
-    </div>
-  );
-}`;
+import { useToast } from "@/hooks/use-toast";
 
 interface AgentState {
   status: AgentStatus;
   message: string;
 }
 
+interface Conversation {
+  id: string;
+  timestamp: Date;
+  command: string;
+  status: 'completed' | 'in-progress' | 'failed';
+}
+
+// Extract code blocks from agent responses
+function extractCodeFromResponses(agentStates: Record<string, AgentState>): Array<{ code: string; language: string; filename: string }> {
+  const codeBlocks: Array<{ code: string; language: string; filename: string }> = [];
+  const allMessages = Object.values(agentStates).map(state => state.message).join('\n\n');
+  
+  // Match code blocks with language identifier
+  const codeBlockRegex = /```(\w+)?\s*\n([\s\S]*?)```/g;
+  let match;
+  
+  while ((match = codeBlockRegex.exec(allMessages)) !== null) {
+    const language = match[1] || 'typescript';
+    const code = match[2].trim();
+    
+    // Try to extract filename from preceding text
+    const beforeBlock = allMessages.substring(Math.max(0, match.index - 200), match.index);
+    const filenameMatch = beforeBlock.match(/(?:file|create|in|as)\s*[:`]?([a-zA-Z0-9_/.-]+\.(tsx?|jsx?|css|json|md))[`]?/i);
+    const filename = filenameMatch ? filenameMatch[1] : `code.${language}`;
+    
+    codeBlocks.push({ code, language, filename });
+  }
+  
+  return codeBlocks;
+}
+
 export default function Home() {
+  const { toast } = useToast();
   const [transcript, setTranscript] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [showHistory, setShowHistory] = useState(true);
   const [showCode, setShowCode] = useState(true);
-  const [activeConversation, setActiveConversation] = useState("1");
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeConversation, setActiveConversation] = useState<string | null>(null);
 
   // Agent states
   const [agentStates, setAgentStates] = useState<Record<string, AgentState>>({
@@ -90,6 +91,15 @@ export default function Home() {
       
       const architectData = await architectResponse.json();
       
+      // Show warning if prompt was too large
+      if (architectData.warning) {
+        toast({
+          title: "Complex Request Detected",
+          description: architectData.warning,
+          variant: "default",
+        });
+      }
+      
       setAgentStates(prev => ({
         ...prev,
         architect: { 
@@ -124,6 +134,15 @@ export default function Home() {
       }
       
       const backendData = await backendResponse.json();
+      
+      // Show warning if prompt was too large
+      if (backendData.warning) {
+        toast({
+          title: "Complex Request Detected",
+          description: backendData.warning,
+          variant: "default",
+        });
+      }
       
       setAgentStates(prev => ({
         ...prev,
@@ -160,6 +179,15 @@ export default function Home() {
       
       const frontendData = await frontendResponse.json();
       
+      // Show warning if prompt was too large
+      if (frontendData.warning) {
+        toast({
+          title: "Complex Request Detected",
+          description: frontendData.warning,
+          variant: "default",
+        });
+      }
+      
       setAgentStates(prev => ({
         ...prev,
         frontend: { 
@@ -195,6 +223,15 @@ export default function Home() {
       
       const qaData = await qaResponse.json();
       
+      // Show warning if prompt was too large
+      if (qaData.warning) {
+        toast({
+          title: "Complex Request Detected",
+          description: qaData.warning,
+          variant: "default",
+        });
+      }
+      
       setAgentStates(prev => ({
         ...prev,
         qa: { 
@@ -210,8 +247,28 @@ export default function Home() {
         qa: { ...prev.qa, status: 'complete' }
       }));
 
+      // Save conversation to history
+      const newConversation: Conversation = {
+        id: Date.now().toString(),
+        timestamp: new Date(),
+        command: text,
+        status: 'completed'
+      };
+      setConversations(prev => [newConversation, ...prev]);
+      setActiveConversation(newConversation.id);
+
     } catch (error) {
       console.error('Error during agent discussion:', error);
+      
+      // Save failed conversation
+      const failedConversation: Conversation = {
+        id: Date.now().toString(),
+        timestamp: new Date(),
+        command: text,
+        status: 'failed'
+      };
+      setConversations(prev => [failedConversation, ...prev]);
+      
       setAgentStates({
         architect: { status: 'idle', message: '' },
         backend: { status: 'idle', message: '' },
@@ -248,8 +305,8 @@ export default function Home() {
             </div>
             <ScrollArea className="flex-1 p-4">
               <ConversationHistory 
-                conversations={mockConversations}
-                activeId={activeConversation}
+                conversations={conversations}
+                activeId={activeConversation || ''}
                 onSelectConversation={setActiveConversation}
               />
             </ScrollArea>
@@ -358,19 +415,25 @@ export default function Home() {
               )}
 
               {/* Generated Code */}
-              {transcript && agentStates.qa.status === 'complete' && (
-                <div className="space-y-4">
-                  <h3 className="text-2xl font-semibold flex items-center gap-2">
-                    <Code2 className="w-6 h-6" />
-                    Generated Code
-                  </h3>
-                  <CodeDisplay 
-                    code={mockCode}
-                    language="tsx"
-                    filename="Dashboard.tsx"
-                  />
-                </div>
-              )}
+              {transcript && agentStates.qa.status === 'complete' && (() => {
+                const codeBlocks = extractCodeFromResponses(agentStates);
+                return codeBlocks.length > 0 && (
+                  <div className="space-y-4">
+                    <h3 className="text-2xl font-semibold flex items-center gap-2">
+                      <Code2 className="w-6 h-6" />
+                      Generated Code
+                    </h3>
+                    {codeBlocks.map((block, index) => (
+                      <CodeDisplay 
+                        key={index}
+                        code={block.code}
+                        language={block.language}
+                        filename={block.filename}
+                      />
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           </ScrollArea>
         </div>
@@ -390,13 +453,18 @@ export default function Home() {
               </Button>
             </div>
             <ScrollArea className="flex-1 p-4">
-              {agentStates.qa.status === 'complete' && (
-                <CodeDisplay 
-                  code={mockCode}
-                  language="tsx"
-                  filename="Dashboard.tsx"
-                />
-              )}
+              {agentStates.qa.status === 'complete' && (() => {
+                const codeBlocks = extractCodeFromResponses(agentStates);
+                return codeBlocks.map((block, index) => (
+                  <div key={index} className="mb-4 last:mb-0">
+                    <CodeDisplay 
+                      code={block.code}
+                      language={block.language}
+                      filename={block.filename}
+                    />
+                  </div>
+                ));
+              })()}
             </ScrollArea>
           </div>
         </div>
