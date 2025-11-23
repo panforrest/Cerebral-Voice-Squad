@@ -85,18 +85,28 @@ export async function generateSpeech(options: MinimaxTTSOptions): Promise<Buffer
     const data = await response.json() as any;
 
     // Minimax returns base64 encoded audio in the response
+    // Try different response formats
+    let audioBase64: string | null = null;
+    
     if (data.audio_file) {
-      // If audio_file is a base64 string
-      const audioBuffer = Buffer.from(data.audio_file, 'base64');
-      console.log(`[Minimax TTS] Generated ${audioBuffer.length} bytes of audio`);
-      return audioBuffer;
+      audioBase64 = data.audio_file;
     } else if (data.data && data.data.audio) {
-      // Alternative response format
-      const audioBuffer = Buffer.from(data.data.audio, 'base64');
+      audioBase64 = data.data.audio;
+    } else if (data.base_resp && data.base_resp.audio_file) {
+      // Handle base_resp format
+      audioBase64 = data.base_resp.audio_file;
+    } else if (data.extra_info && data.extra_info.audio_file) {
+      // Another possible format
+      audioBase64 = data.extra_info.audio_file;
+    }
+    
+    if (audioBase64) {
+      const audioBuffer = Buffer.from(audioBase64, 'base64');
       console.log(`[Minimax TTS] Generated ${audioBuffer.length} bytes of audio`);
       return audioBuffer;
     } else {
       console.error('[Minimax TTS] Unexpected response format:', Object.keys(data));
+      console.error('[Minimax TTS] Full response:', JSON.stringify(data, null, 2).substring(0, 500));
       return null;
     }
   } catch (error: any) {
