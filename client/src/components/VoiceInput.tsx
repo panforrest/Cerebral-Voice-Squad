@@ -18,6 +18,7 @@ declare global {
 
 export default function VoiceInput({ onTranscript, isProcessing = false }: VoiceInputProps) {
   const [isListening, setIsListening] = useState(false);
+  const [isAutoRestarting, setIsAutoRestarting] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
   const [isSupported, setIsSupported] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -65,6 +66,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
     recognition.onstart = () => {
       console.log("Recognition started");
       setIsListening(true);
+      setIsAutoRestarting(false); // Clear auto-restart flag when actually started
       // Only reset on fresh start (not auto-restart)
       if (restartCountRef.current === 0 && !fullTranscriptRef.current) {
         setInterimTranscript("");
@@ -210,6 +212,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       // This prevents Chrome from auto-ending when you pause while speaking
       if (!isStoppedByUserRef.current && fullTranscriptRef.current.trim()) {
         console.log("⚡ Chrome auto-ended, but user is still speaking - restarting!");
+        setIsAutoRestarting(true); // Show "Auto-restarting..." indicator
         // CRITICAL: Reset result index so new results are captured after restart
         resultIndexRef.current = 0;
         try {
@@ -217,6 +220,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
           return; // Don't process yet - keep listening!
         } catch (e) {
           console.log("Could not restart:", e);
+          setIsAutoRestarting(false);
           // If restart fails, fall through to send what we have
         }
       }
@@ -228,6 +232,7 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
       }
       
       setIsListening(false);
+      setIsAutoRestarting(false);
       restartCountRef.current = 0;
       
       // Send the accumulated transcript if we have one
@@ -454,6 +459,15 @@ export default function VoiceInput({ onTranscript, isProcessing = false }: Voice
           <p className="text-sm text-destructive" data-testid="text-voice-status">
             {errorMessage}
           </p>
+        ) : isAutoRestarting ? (
+          <div className="space-y-2">
+            <p className="text-sm font-semibold text-primary animate-pulse" data-testid="text-auto-restart">
+              🔄 Auto-restarting... Keep speaking!
+            </p>
+            <p className="text-xs text-muted-foreground">
+              (Brief pause detected - ready for more)
+            </p>
+          </div>
         ) : interimTranscript ? (
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground italic" data-testid="text-interim-transcript">
