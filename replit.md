@@ -140,12 +140,29 @@ shared/
 **Application:**
 - `SESSION_SECRET` - Express session secret
 
+## Recent Updates (November 23, 2025)
+
+**Gemini AI Integration - FULLY FUNCTIONAL ✅**
+- Successfully integrated Google Gemini 2.5 Flash via Replit AI Integrations
+- All 4 agents (Architect, Backend, Frontend, QA) now respond with real AI
+- Increased maxOutputTokens to 300 for complete, substantive responses
+- Implemented robust text extraction from Gemini response structure
+- Added comprehensive error handling and validation
+- Automated tests verify agent coordination and context passing
+
+**Test Results:**
+- ✅ Voice input captures speech correctly
+- ✅ All 4 agents respond sequentially with AI-generated content
+- ✅ Agent coordination working (each agent receives previous responses as context)
+- ✅ API endpoints validated (400 for bad requests, 200 for success)
+- ✅ Health check confirms Gemini is configured
+- ✅ Response messages are substantive (30+ characters)
+
 ## Known Issues & Future Improvements
 
 ### Current Limitations
-- Agent responses are concise (150 tokens max) - intentional for UI
-- No actual code generation yet (displays mock code)
-- No conversation persistence (no database)
+- No actual code generation yet (agents discuss the approach, but don't write code files)
+- No conversation persistence (no database yet)
 - No TTS (Text-to-Speech) for agent voices
 - No streaming responses (could improve perceived speed)
 
